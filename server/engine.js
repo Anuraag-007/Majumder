@@ -990,6 +990,34 @@ function buildReports(ctx) {
     });
   }
 
+  // Grey / coloured fabric at the dyeing & finishing agencies, lot by lot (the mirror of knitProgress).
+  // inCat = the material given to the agency; kindCol = the entry that consumes it; stage = who may hold it.
+  function procProgress(inCat, docs, kindCol, stage) {
+    const locSet = new Set(workPlaces(stage));
+    const m = new Map();
+    const get = (loc, lot) => { const k = loc + '|' + lot; return m.get(k) || m.set(k, { loc, lot, items: new Set(), given: 0, first: '', returned: 0, left: 0, deliveries: [] }).get(k); };
+    for (const r of R.ledger) {
+      if (iCat(r.item) !== inCat || !locSet.has(r.loc)) continue;
+      const e = get(r.loc, r.lot);
+      e.items.add(r.item);
+      if (r.qin > 0) { e.given += r.qin; if (!e.first || r.date < e.first) e.first = r.date; }
+      else if (r.col !== kindCol) e.returned += r.qout;
+      e.left += r.qin - r.qout;
+    }
+    for (const d of docs || []) {
+      const e = get(d.location || 'DYE', d.lotNo || '');
+      if (d.inItem) e.items.add(d.inItem);
+      e.deliveries.push({ id: d.id, no: d.no || '', date: d.date || '', in: num(d.inQty), out: num(d.outQty), rolls: num(d.rolls), meters: num(d.meters), color: d.color || '', last: !!d.lastDelivery });
+    }
+    return [...m.values()].filter(e => e.given > 0 || e.deliveries.length).map(e => {
+      e.deliveries.sort(byDate);
+      const sum = k => e.deliveries.reduce((a, x) => a + x[k], 0);
+      const left = Math.max(0, r3(e.left));
+      return Object.assign(e, { inSum: r3(sum('in')), out: r3(sum('out')), rolls: Math.round(sum('rolls')), meters: r3(sum('meters')), left, returned: r3(e.returned),
+        status: !e.deliveries.length ? 'Not started' : left > 0.0005 ? 'Part received' : 'Completed' });
+    });
+  }
+
   // Bank and cash accounts with their balance on `asOn` (all dates when blank).
   const acctName = id => id === '' ? 'Not assigned to an account' : ((data.banks || []).find(b => b.id === id) || {}).name || id;
   function balances(asOn) {
@@ -1133,7 +1161,7 @@ function buildReports(ctx) {
         labour: r2(r.labour), outValue: r2(r.outValue), rate: r.outQty ? r2(r.outValue / r.outQty) : 0, _link: link(r.col, r.docId),
       })).sort((a, b) => a.date.localeCompare(b.date));
       return {
-        title: 'Production Report',
+        title: 'Production Log',
         columns: [C('date', 'Date', 'date'), C('stage', 'Stage'), C('doc', 'Entry No'), C('lot', 'Lot'), C('agency', 'Agency / Unit'), C('inItem', 'Input'), C('outItem', 'Output'), C('sentTo', 'Sent To'), C('inQty', 'Input Kg', 'qty', true), C('outQty', 'Output Kg', 'qty', true), C('rolls', 'Rolls', 'int', true), C('processLoss', 'Process Loss Kg', 'qty', true), C('labour', 'Job / Labour Charges', 'money', true), C('outValue', 'Output Value', 'money', true), C('rate', 'Cost/Kg', 'money')],
         rows,
       };
@@ -1815,32 +1843,72 @@ function buildReports(ctx) {
     knitDeliveries() {
       const pct = (w, y) => y ? r2(w / y * 100) : 0;
       const kg = v => r3(v).toLocaleString('en-IN');
-      const list = knitProgress().filter(e => (!q.location || e.loc === q.location) && (!q.lot || e.lot.toLowerCase().includes(q.lot.toLowerCase())) && (q.all || e.status !== 'Completed'))
+      const filt = all => all.filter(e => (!q.location || e.loc === q.location) && (!q.lot || e.lot.toLowerCase().includes(q.lot.toLowerCase())) && (q.all || e.status !== 'Completed'))
         .sort((a, b) => (b.first || '').localeCompare(a.first || '') || b.lot.localeCompare(a.lot, undefined, { numeric: true }));
-      const rows = list.map(e => ({
-        lot: e.lot || '(no lot)', lotSub: [...e.items].map(iName).join(', '), agency: lName(e.loc), given: r3(e.given), givenSub: e.first ? 'from ' + dmy(e.first) : '',
+      const sumOf = (l, k) => r3(l.reduce((a, e) => a + (e[k] || 0), 0));
+      const chip = l => l.length + (l.length === 1 ? ' lot' : ' lots') + ' · ' + l.reduce((a, e) => a + e.deliveries.length, 0) + ' deliveries';
+      const base = e => ({ lot: e.lot || '(no lot)', lotSub: [...e.items].map(iName).join(', '), agency: lName(e.loc), given: r3(e.given), givenSub: e.first ? 'from ' + dmy(e.first) : '' });
+
+      // 1) Knitting — yarn given, grey received (delivery by delivery)
+      const list = filt(knitProgress());
+      const tot = k => r3(list.reduce((a, e) => a + e[k], 0));
+      const open = list.filter(e => e.status !== 'Completed');
+      const knitRows = list.map(e => Object.assign(base(e), {
         deliveries: e.deliveries.map(x => ({ t: dmy(x.date) + ' · ' + x.no + ': ' + kg(x.grey) + ' kg grey' + (x.last ? ' (last)' : ''),
           sub: 'from ' + kg(x.yarn) + ' kg yarn · wastage ' + kg(x.waste) + ' kg = ' + pct(x.waste, x.yarn).toFixed(2) + '%' })),
         grey: e.grey, greySub: e.deliveries.length ? 'from ' + kg(e.yarn) + ' kg yarn' : '', yarn: e.yarn, waste: e.waste, pct: e.deliveries.length ? pct(e.waste, e.yarn) : '',
-        returned: e.returned, left: e.left, status: e.status,
-      }));
-      const tot = k => r3(list.reduce((a, e) => a + e[k], 0));
-      const open = list.filter(e => e.status !== 'Completed');
+        returned: e.returned, left: e.left, status: e.status }));
+      const knitTable = {
+        title: 'Knitting — yarn given & grey received', chip: chip(list), pdf: 'Download PDF', totals: { pct: pct(tot('waste'), tot('yarn')).toFixed(2) + '%' },
+        columns: [Object.assign(C('lot', 'Lot'), { sub: 'lotSub' }), C('agency', 'Agency'), Object.assign(C('given', 'Yarn given (kg)', 'qty', true), { sub: 'givenSub' }),
+          C('deliveries', 'Grey received, delivery by delivery', 'lines'), Object.assign(C('grey', 'Grey received (kg)', 'qty', true), { sub: 'greySub', tone: 'strong' }),
+          Object.assign(C('waste', 'Wastage (kg)', 'qty', true), { dash: true }), Object.assign(C('pct', 'Wastage %', 'pct'), { dash: true })]
+          .concat(knitRows.some(r => r.returned) ? [Object.assign(C('returned', 'Yarn sent back (kg)', 'qty', true), { dash: true })] : [],
+            [Object.assign(C('left', 'Yarn still there (kg)', 'qty', true), { dash: true, tone: 'warn' }), C('status', 'Status', 'flag')]),
+        rows: knitRows,
+      };
+
+      // 2) Dyeing / Colouring — grey given to the dyer, coloured fabric received (delivery by delivery)
+      const dyeList = filt(procProgress('Grey Fabric', data.dyeing, 'dyeing', 'Dyeing'));
+      const dyeRows = dyeList.map(e => Object.assign(base(e), {
+        deliveries: e.deliveries.map(x => ({ t: dmy(x.date) + ' · ' + x.no + ': ' + kg(x.out) + ' kg coloured' + (x.last ? ' (last)' : ''),
+          sub: 'from ' + kg(x.in) + ' kg grey' + (x.color ? ' · ' + x.color : '') })),
+        out: e.out, outSub: e.deliveries.length ? 'from ' + kg(e.inSum) + ' kg grey' : '', color: [...new Set(e.deliveries.map(x => x.color).filter(Boolean))].join(', '),
+        left: e.left, status: e.status }));
+      const dyeTable = {
+        title: 'Dyeing / Colouring — grey given & coloured received', chip: chip(dyeList), pdf: 'Download PDF',
+        columns: [Object.assign(C('lot', 'Lot'), { sub: 'lotSub' }), C('agency', 'Dyeing agency'), Object.assign(C('given', 'Grey given (kg)', 'qty', true), { sub: 'givenSub' }),
+          C('deliveries', 'Coloured received, delivery by delivery', 'lines'), Object.assign(C('out', 'Coloured received (kg)', 'qty', true), { sub: 'outSub', tone: 'strong' }),
+          C('color', 'Colour'), Object.assign(C('left', 'Grey still at agency (kg)', 'qty', true), { dash: true, tone: 'warn' }), C('status', 'Status', 'flag')],
+        rows: dyeRows,
+      };
+
+      // 3) Finishing & Packing — coloured given to the finisher, finished goods received (delivery by delivery)
+      const finList = filt(procProgress('Colored Fabric', data.finishing, 'finishing', 'Finishing'));
+      const finRows = finList.map(e => Object.assign(base(e), {
+        deliveries: e.deliveries.map(x => ({ t: dmy(x.date) + ' · ' + x.no + ': ' + kg(x.out) + ' kg finished' + (x.rolls ? ' · ' + Math.round(x.rolls) + ' rolls' : '') + (x.last ? ' (last)' : ''),
+          sub: 'from ' + kg(x.in) + ' kg coloured' })),
+        out: e.out, outSub: e.deliveries.length ? 'from ' + kg(e.inSum) + ' kg coloured' : '', rolls: e.rolls, meters: e.meters,
+        left: e.left, status: e.status }));
+      const finTable = {
+        title: 'Finishing & Packing — coloured given & finished received', chip: chip(finList), pdf: 'Download PDF',
+        columns: [Object.assign(C('lot', 'Lot'), { sub: 'lotSub' }), C('agency', 'Finishing agency'), Object.assign(C('given', 'Coloured given (kg)', 'qty', true), { sub: 'givenSub' }),
+          C('deliveries', 'Finished received, delivery by delivery', 'lines'), Object.assign(C('out', 'Finished received (kg)', 'qty', true), { sub: 'outSub', tone: 'strong' }),
+          C('rolls', 'Rolls', 'int', true), Object.assign(C('meters', 'Meters', 'int', true), { dash: true }),
+          Object.assign(C('left', 'Coloured still at agency (kg)', 'qty', true), { dash: true, tone: 'warn' }), C('status', 'Status', 'flag')],
+        rows: finRows,
+      };
+
       return {
-        title: 'Knitting Deliveries',
-        note: 'Yarn given to each knitting agency, lot by lot, and the grey fabric it delivered against it, one delivery at a time (300 kg, then 400 kg ...). Wastage of each delivery and in all, in kg and as % of the yarn used. The last delivery uses up the yarn still there. Tick "Include completed" for lots fully delivered.',
-        cards: [{ label: 'Yarn given', value: tot('given'), type: 'qty' }, { label: 'Grey received', value: tot('grey'), type: 'qty', sub: open.length + ' lot' + (open.length === 1 ? '' : 's') + ' still being knitted' },
-          { label: 'Wastage', value: tot('waste'), type: 'qty', sub: pct(tot('waste'), tot('yarn')).toFixed(2) + '% of the yarn used' }, { label: 'Yarn still at agencies', value: tot('left'), type: 'qty' }],
-        tables: [{
-          title: 'Yarn given and grey received', chip: list.length + (list.length === 1 ? ' lot' : ' lots') + ' · ' + list.reduce((a, e) => a + e.deliveries.length, 0) + ' deliveries', pdf: 'Download PDF',
-          totals: { pct: pct(tot('waste'), tot('yarn')).toFixed(2) + '%' },
-          columns: [Object.assign(C('lot', 'Lot'), { sub: 'lotSub' }), C('agency', 'Agency'), Object.assign(C('given', 'Yarn given (kg)', 'qty', true), { sub: 'givenSub' }),
-            C('deliveries', 'Grey received, delivery by delivery', 'lines'), Object.assign(C('grey', 'Grey received (kg)', 'qty', true), { sub: 'greySub', tone: 'strong' }),
-            Object.assign(C('waste', 'Wastage (kg)', 'qty', true), { dash: true }), Object.assign(C('pct', 'Wastage %', 'pct'), { dash: true })]
-            .concat(rows.some(r => r.returned) ? [Object.assign(C('returned', 'Yarn sent back (kg)', 'qty', true), { dash: true })] : [],
-              [Object.assign(C('left', 'Yarn still there (kg)', 'qty', true), { dash: true, tone: 'warn' }), C('status', 'Status', 'flag')]),
-          rows,
-        }],
+        title: 'Production Report',
+        note: 'Every lot through the three stages — knitting, dyeing/colouring and finishing — agency by agency and delivery by delivery. Each stage shows the material given to the agency, what it delivered back one delivery at a time, and what is still with the agency (pending, not wastage). Tick "Include completed" for lots fully delivered.',
+        cards: [{ label: 'Yarn given', value: tot('given'), type: 'qty' },
+          { label: 'Grey received', value: tot('grey'), type: 'qty', sub: open.length + ' lot' + (open.length === 1 ? '' : 's') + ' still being knitted' },
+          { label: 'Wastage', value: tot('waste'), type: 'qty', sub: pct(tot('waste'), tot('yarn')).toFixed(2) + '% of the yarn used' },
+          { label: 'Yarn still at agencies', value: tot('left'), type: 'qty' },
+          { label: 'Coloured received', value: sumOf(dyeList, 'out'), type: 'qty', sub: 'grey still at dyers ' + kg(sumOf(dyeList, 'left')) + ' kg' },
+          { label: 'Finished received', value: sumOf(finList, 'out'), type: 'qty', sub: Math.round(finList.reduce((a, e) => a + e.rolls, 0)).toLocaleString('en-IN') + ' rolls' }],
+        tables: [knitTable, dyeTable, finTable],
       };
     },
 
