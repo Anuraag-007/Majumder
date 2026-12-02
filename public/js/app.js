@@ -81,7 +81,7 @@ function buildShell() {
     noMatch.hidden = !(searching && shown === 0);
   }
   navFilter = filterNav;
-  navSearchEl = h('input', { class: 'nav-search', type: 'search', placeholder: 'Search menu…', 'aria-label': 'Search the menu', autocomplete: 'off',
+  navSearchEl = h('input', { class: 'nav-search', type: 'search', placeholder: 'Search menu…  ( / )', title: 'Press / or Ctrl+K to search, ? for all shortcuts', 'aria-label': 'Search the menu', autocomplete: 'off',
     oninput: e => filterNav(e.target.value), onkeydown: e => { if (e.key === 'Escape') { e.target.value = ''; filterNav(''); } } });
   mainEl = h('main', { id: 'main', tabindex: -1 });
   const side = h('aside', { class: 'side' },
@@ -91,6 +91,7 @@ function buildShell() {
     h('div', { class: 'side-foot' },
       h('div', { class: 'who' }, h('b', null, API.user.name || API.user.username), h('small', null, API.user.roleName || API.user.role)),
       h('div', { class: 'foot-btns' },
+        h('button', { class: 'icon-btn light', title: 'Keyboard shortcuts (press ?)', 'aria-label': 'Keyboard shortcuts', onclick: () => showShortcuts() }, '?'),
         FullScreen.button('light'),
         Theme.button('light'),
         h('button', { class: 'icon-btn light', title: 'Sign out', 'aria-label': 'Sign out', onclick: async () => { try { await API.post('/api/logout'); } catch (e) { /* ignore */ } API.setSession('', null); renderLogin(); } }, icon('logout')))));
@@ -170,6 +171,42 @@ async function route() {
   if (parts[0] === 'edit' && parts[2] === 'new') { const f = view.querySelector('.form input:not([type=checkbox]), .form select, .form textarea'); if (f) f.focus(); }
   document.title = ((view.querySelector('h1') || {}).textContent || 'ERP') + ' · Majumdaar Hosiery';
 }
+
+/* ---------- keyboard shortcuts ---------- */
+function focusMenuSearch() {
+  if (!navSearchEl) return;
+  document.body.classList.add('nav-open'); // so it is visible on a phone too
+  navSearchEl.focus(); navSearchEl.select();
+}
+const SHORTCUTS = [
+  ['/', 'Search the menu'],
+  ['Ctrl + K', 'Search the menu'],
+  ['n', 'New entry (on a list page)'],
+  ['Ctrl + S', 'Save the open form'],
+  ['Esc', 'Close a dialog, or clear the menu search'],
+  ['?', 'Show this help'],
+];
+function showShortcuts() {
+  const body = h('div', { class: 'shortcuts' }, SHORTCUTS.map(([k, d]) =>
+    h('div', { class: 'sc-row' }, h('kbd', null, k), h('span', null, d))));
+  modal('Keyboard shortcuts', body);
+}
+function isTyping(el) {
+  if (!el) return false;
+  const t = el.tagName;
+  return t === 'INPUT' || t === 'TEXTAREA' || t === 'SELECT' || el.isContentEditable;
+}
+document.addEventListener('keydown', e => {
+  if (!API.token || !API.user) return;              // only once signed in
+  if ((e.ctrlKey || e.metaKey) && (e.key === 'k' || e.key === 'K')) { e.preventDefault(); focusMenuSearch(); return; }
+  if (isTyping(e.target) || e.altKey || e.ctrlKey || e.metaKey) return;  // the rest are plain single keys
+  if (e.key === '/') { e.preventDefault(); focusMenuSearch(); return; }
+  if (e.key === '?') { e.preventDefault(); showShortcuts(); return; }
+  if (e.key === 'n' || e.key === 'N') {
+    const nb = document.querySelector('#main a.btn.primary[href*="/edit/"]');
+    if (nb && /\/new$/.test(nb.getAttribute('href') || '')) { e.preventDefault(); location.hash = nb.getAttribute('href'); }
+  }
+});
 
 API.onAuthLost = () => renderLogin('Your session has ended. Please sign in again.');
 window.addEventListener('hashchange', route);
