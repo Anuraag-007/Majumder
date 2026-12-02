@@ -994,15 +994,17 @@ function buildReports(ctx) {
   // inCat = the material given to the agency; kindCol = the entry that consumes it; stage = who may hold it.
   function procProgress(inCat, docs, kindCol, stage) {
     const locSet = new Set(workPlaces(stage));
+    const rc = r => r.rollMoves ? r.rollMoves.length : Math.abs(num(r.rolls));
     const m = new Map();
-    const get = (loc, lot) => { const k = loc + '|' + lot; return m.get(k) || m.set(k, { loc, lot, items: new Set(), given: 0, first: '', returned: 0, left: 0, deliveries: [] }).get(k); };
+    const get = (loc, lot) => { const k = loc + '|' + lot; return m.get(k) || m.set(k, { loc, lot, items: new Set(), given: 0, givenRolls: 0, first: '', returned: 0, left: 0, leftRolls: 0, deliveries: [] }).get(k); };
     for (const r of R.ledger) {
       if (iCat(r.item) !== inCat || !locSet.has(r.loc)) continue;
       const e = get(r.loc, r.lot);
       e.items.add(r.item);
-      if (r.qin > 0) { e.given += r.qin; if (!e.first || r.date < e.first) e.first = r.date; }
+      if (r.qin > 0) { e.given += r.qin; e.givenRolls += rc(r); if (!e.first || r.date < e.first) e.first = r.date; }
       else if (r.col !== kindCol) e.returned += r.qout;
       e.left += r.qin - r.qout;
+      e.leftRolls += r.qin > 0 ? rc(r) : -rc(r);
     }
     for (const d of docs || []) {
       const e = get(d.location || 'DYE', d.lotNo || '');
@@ -1013,7 +1015,7 @@ function buildReports(ctx) {
       e.deliveries.sort(byDate);
       const sum = k => e.deliveries.reduce((a, x) => a + x[k], 0);
       const left = Math.max(0, r3(e.left));
-      return Object.assign(e, { inSum: r3(sum('in')), out: r3(sum('out')), rolls: Math.round(sum('rolls')), meters: r3(sum('meters')), left, returned: r3(e.returned),
+      return Object.assign(e, { inSum: r3(sum('in')), out: r3(sum('out')), rolls: Math.round(sum('rolls')), meters: r3(sum('meters')), left, leftRolls: Math.max(0, Math.round(e.leftRolls)), givenRolls: Math.round(e.givenRolls), returned: r3(e.returned),
         status: !e.deliveries.length ? 'Not started' : left > 0.0005 ? 'Part received' : 'Completed' });
     });
   }
@@ -1875,14 +1877,15 @@ function buildReports(ctx) {
       const dyeRows = dyeList.map(e => Object.assign(base(e), {
         deliveries: e.deliveries.map(x => ({ t: dmy(x.date) + ' · ' + x.no + ': ' + kg(x.out) + ' kg coloured' + (x.rolls ? ' · ' + Math.round(x.rolls) + ' rolls' : '') + (x.last ? ' (last)' : ''),
           sub: 'from ' + kg(x.in) + ' kg grey' + (x.color ? ' · ' + x.color : '') })),
+        givenSub: (e.first ? 'from ' + dmy(e.first) : '') + (e.givenRolls ? (e.first ? ' · ' : '') + e.givenRolls + ' rolls' : ''),
         out: e.out, outSub: e.deliveries.length ? 'from ' + kg(e.inSum) + ' kg grey' : '', rolls: e.rolls, color: [...new Set(e.deliveries.map(x => x.color).filter(Boolean))].join(', '),
-        left: e.left, status: e.status }));
+        left: e.left, leftSub: e.leftRolls ? e.leftRolls + ' rolls pending' : '', status: e.status }));
       const dyeTable = {
         title: 'Dyeing / Colouring — grey given & coloured received', chip: chip(dyeList, 'out'), pdf: 'Download PDF',
         columns: [Object.assign(C('lot', 'Lot'), { sub: 'lotSub' }), C('agency', 'Dyeing agency'), Object.assign(C('given', 'Grey given (kg)', 'qty', true), { sub: 'givenSub' }),
           C('deliveries', 'Coloured received, delivery by delivery', 'lines'), Object.assign(C('out', 'Coloured received (kg)', 'qty', true), { sub: 'outSub', tone: 'strong' }),
           Object.assign(C('rolls', 'Coloured rolls', 'int', true), { dash: true }), C('color', 'Colour'),
-          Object.assign(C('left', 'Grey still at agency (kg)', 'qty', true), { dash: true, tone: 'warn' }), C('status', 'Status', 'flag')],
+          Object.assign(C('left', 'Grey still at agency (kg)', 'qty', true), { dash: true, tone: 'warn', sub: 'leftSub' }), C('status', 'Status', 'flag')],
         rows: dyeRows,
       };
 
@@ -1891,14 +1894,15 @@ function buildReports(ctx) {
       const finRows = finList.map(e => Object.assign(base(e), {
         deliveries: e.deliveries.map(x => ({ t: dmy(x.date) + ' · ' + x.no + ': ' + kg(x.out) + ' kg finished' + (x.rolls ? ' · ' + Math.round(x.rolls) + ' rolls' : '') + (x.last ? ' (last)' : ''),
           sub: 'from ' + kg(x.in) + ' kg coloured' })),
+        givenSub: (e.first ? 'from ' + dmy(e.first) : '') + (e.givenRolls ? (e.first ? ' · ' : '') + e.givenRolls + ' rolls' : ''),
         out: e.out, outSub: e.deliveries.length ? 'from ' + kg(e.inSum) + ' kg coloured' : '', rolls: e.rolls, meters: e.meters,
-        left: e.left, status: e.status }));
+        left: e.left, leftSub: e.leftRolls ? e.leftRolls + ' rolls pending' : '', status: e.status }));
       const finTable = {
         title: 'Finishing & Packing — coloured given & finished received', chip: chip(finList, 'out'), pdf: 'Download PDF',
         columns: [Object.assign(C('lot', 'Lot'), { sub: 'lotSub' }), C('agency', 'Finishing agency'), Object.assign(C('given', 'Coloured given (kg)', 'qty', true), { sub: 'givenSub' }),
           C('deliveries', 'Finished received, delivery by delivery', 'lines'), Object.assign(C('out', 'Finished received (kg)', 'qty', true), { sub: 'outSub', tone: 'strong' }),
           Object.assign(C('rolls', 'Finished rolls', 'int', true), { dash: true }), Object.assign(C('meters', 'Meters', 'int', true), { dash: true }),
-          Object.assign(C('left', 'Coloured still at agency (kg)', 'qty', true), { dash: true, tone: 'warn' }), C('status', 'Status', 'flag')],
+          Object.assign(C('left', 'Coloured still at agency (kg)', 'qty', true), { dash: true, tone: 'warn', sub: 'leftSub' }), C('status', 'Status', 'flag')],
         rows: finRows,
       };
 
