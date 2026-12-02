@@ -118,6 +118,8 @@ h3 { font-size: 13.5px; margin: 0 0 12px; font-weight: 650; color: var(--text); 
 .reset-row { align-items: flex-start; gap: 9px; }
 .reset-row small { font-weight: 400; }
 .reset-confirm { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.btn[data-key]::after { content: attr(data-key); margin-left: 7px; padding: 1px 5px; border-radius: 4px; background: rgba(255, 255, 255, .22); font-size: 10.5px; font-weight: 600; letter-spacing: .02em; }
+.btn:not(.primary):not(.danger)[data-key]::after { background: var(--surface-2); color: var(--muted); }
 .btn.danger { background: var(--danger); border-color: var(--danger); color: #fff; }
 .btn.danger-ghost { color: var(--danger); border-color: var(--danger-line); background: transparent; }
 .btn.danger-ghost:hover { background: var(--danger-soft); }

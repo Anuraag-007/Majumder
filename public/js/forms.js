@@ -103,7 +103,7 @@ async function renderList(main, key, query) {
   const canCreate = Perm.can(s.area, 'edit');
   main.append(
     pageHead(s.title, s.note, [
-      canCreate ? h('a', { class: 'btn primary', href: '#/edit/' + key + '/new' }, icon('plus', 16), 'New ' + inText(s.singular)) : null,
+      canCreate ? h('a', { class: 'btn primary', href: '#/edit/' + key + '/new', 'data-key': '+', title: 'New (press +)' }, icon('plus', 16), 'New ' + inText(s.singular)) : null,
     ]),
     h('div', { class: 'toolbar' },
       h('label', { class: 'search' }, icon('search', 16), h('input', { type: 'search', placeholder: 'Search…', value: state.q, 'aria-label': 'Search', oninput: U.debounce(e => { state.q = e.target.value; draw(); }, 150) })),
@@ -482,7 +482,7 @@ async function renderForm(main, key, id, query) {
     catch (e) { toast(e.message, 'err'); }
   }
 
-  const saveBtn = h('button', { class: 'btn primary', 'data-save': '1', onclick: () => save(false) }, 'Save');
+  const saveBtn = h('button', { class: 'btn primary', 'data-save': '1', 'data-key': 'Ctrl S', title: 'Save (Ctrl+S)', onclick: () => save(false) }, 'Save');
   const canEdit = Perm.can(s.area, 'edit') && Perm.can(S.areaOf(s.col, doc), 'edit');
   const canDelete = !isNew && canEdit && Perm.can(S.areaOf(s.col, doc), 'full') && !doc.system;
   ctx.readOnly = !canEdit;
