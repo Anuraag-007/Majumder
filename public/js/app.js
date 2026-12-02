@@ -2,7 +2,7 @@
 'use strict';
 
 const app = document.getElementById('app');
-let mainEl = null, navEl = null, routeSeq = 0;
+let mainEl = null, navEl = null, routeSeq = 0, navSearchEl = null, navFilter = null;
 
 function renderLogin(message) {
   mainEl = null;
@@ -52,9 +52,41 @@ function buildShell() {
       list);
     navEl.appendChild(grp);
   }
+  // Live menu search: filter the sidebar as you type (there are many pages to hunt through).
+  const noMatch = h('div', { class: 'nav-empty', hidden: true }, 'No menu item matches.');
+  navEl.appendChild(noMatch);
+  function filterNav(raw) {
+    const q = (raw || '').trim().toLowerCase(), searching = !!q;
+    navEl.classList.toggle('searching', searching);
+    let shown = 0;
+    for (const el of navEl.children) {
+      if (!(el.tagName === 'A' && el.classList.contains('nav-top'))) continue;
+      const m = !searching || el.textContent.toLowerCase().includes(q);
+      el.classList.toggle('nav-hide', !m); if (m) shown++;
+    }
+    for (const grp of navEl.querySelectorAll('.nav-group')) {
+      const span = grp.querySelector('.nav-top span'), title = span ? span.textContent : '';
+      const titleMatch = searching && title.toLowerCase().includes(q);
+      let any = false;
+      for (const a of grp.querySelectorAll('.nav-kids a')) {
+        const m = !searching || titleMatch || a.textContent.toLowerCase().includes(q);
+        a.classList.toggle('nav-hide', !m); if (m) any = true;
+      }
+      const show = !searching || titleMatch || any;
+      grp.classList.toggle('nav-hide', !show); if (show) shown++;
+      const expand = searching ? show : !!open[title];
+      grp.classList.toggle('open', expand);
+      const btn = grp.querySelector('.nav-top'); if (btn) btn.setAttribute('aria-expanded', String(expand));
+    }
+    noMatch.hidden = !(searching && shown === 0);
+  }
+  navFilter = filterNav;
+  navSearchEl = h('input', { class: 'nav-search', type: 'search', placeholder: 'Search menu…', 'aria-label': 'Search the menu', autocomplete: 'off',
+    oninput: e => filterNav(e.target.value), onkeydown: e => { if (e.key === 'Escape') { e.target.value = ''; filterNav(''); } } });
   mainEl = h('main', { id: 'main', tabindex: -1 });
   const side = h('aside', { class: 'side' },
     h('a', { class: 'brand', href: '#/dashboard' }, h('span', { class: 'logo' }, 'MH'), h('div', null, h('b', null, 'Majumdaar Hosiery'), h('small', null, 'ERP'))),
+    navSearchEl,
     navEl,
     h('div', { class: 'side-foot' },
       h('div', { class: 'who' }, h('b', null, API.user.name || API.user.username), h('small', null, API.user.roleName || API.user.role)),
@@ -69,6 +101,7 @@ function buildShell() {
 }
 
 function highlightNav() {
+  if (navSearchEl && navSearchEl.value) { navSearchEl.value = ''; if (navFilter) navFilter(''); }
   const hash = location.hash || '#/dashboard';
   const path = hash.split('?')[0];
   const { parts } = U.parseHash();
