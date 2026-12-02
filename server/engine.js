@@ -1734,6 +1734,8 @@ function buildReports(ctx) {
         const e = work[r.loc] || (work[r.loc] = { entries: 0, inQty: 0, outQty: 0, waste: 0, charges: 0 });
         e.entries++; e.inQty += r.inQty; e.outQty += r.outQty; e.waste += r.wastageQty; e.charges += r.labour;
       }
+      const paid = {};
+      for (const pm of data.payments || []) if (inRange(pm.date, q)) paid[pm.party] = (paid[pm.party] || 0) + num(pm.amount);
       const sent = {}, late = {};
       for (const s of jobSends()) {
         if (inRange(s.date, q)) sent[s.agency] = (sent[s.agency] || 0) + s.qty;
@@ -1749,16 +1751,17 @@ function buildReports(ctx) {
           sent: r3(sent[l.id] || 0), late: late[l.id] || 0,
           yarn: r3(s.yarn), grey: r3(s.grey), dyed: r3(s.dyed), value: r2(s.value),
           entries: w.entries, inQty: r3(w.inQty), outQty: r3(w.outQty), wastPct: w.inQty ? r2(w.waste / w.inQty * 100) : 0, charges: r2(w.charges),
+          paid: p ? r2(paid[l.party] || 0) : 0,
           payable: p ? r2(-(bal[l.party] || 0)) : 0, _keep: !!p || s.value || s.yarn + s.grey + s.dyed + s.other > 0.0005 || w.entries,
-          _link: '#/report/stock?location=' + l.id,
+          _link: l.party ? '#/report/partyLedger?party=' + l.party : '#/report/stock?location=' + l.id,
         };
       }).filter(r => r._keep).map(r => { delete r._keep; return r; }).sort((a, b) => a.agency.localeCompare(b.agency));
       return {
         title: 'Agency Summary',
-        note: 'Material sent to each agency in the period, the work it did and its wastage, what is lying there now, and what we owe it (job charges less payments, from its Party Ledger). Late = sends past their expected date with material still there. Click a line to see its lots.',
+        note: 'Each agency\'s job-work costing: material sent in the period, the work it did and its wastage, what is lying there now, the job charges it earned, what we paid it in the period, and what we still owe it (all charges less all payments). Click an agency to open its full Party Ledger. Late = sends past their expected date with material still there.',
         columns: [C('agency', 'Agency / Unit'), C('work', 'Work'), C('sent', 'Kg Sent', 'qty', true), C('inQty', 'Kg Worked', 'qty', true), C('outQty', 'Kg Delivered', 'qty', true), C('wastPct', 'Wastage %', 'pct'), C('entries', 'Entries', 'int', true),
           C('yarn', 'Yarn There (kg)', 'qty', true), C('grey', 'Grey There (kg)', 'qty', true), C('dyed', 'Dyed There (kg)', 'qty', true), C('value', 'Value There', 'money', true), C('late', 'Late Sends', 'int', true),
-          C('charges', 'Job Charges', 'money', true), C('payable', 'Payable Now', 'money', true)],
+          C('charges', 'Job Charges', 'money', true), C('paid', 'Paid (period)', 'money', true), C('payable', 'Payable Now', 'money', true)],
         rows,
       };
     },

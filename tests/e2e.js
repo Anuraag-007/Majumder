@@ -601,9 +601,9 @@ async function run() {
     return save();
   });
   // Job charges on L-0001: Maa Tara knitting 585 × 9 = 5,265; Bengal Dyeing House dyeing 585 × 15 = 8,775 + finishing 560 × 6 = 3,360.
-  await step('supplier payment form shows ₹5,265 owed to Maa Tara Knitting for knitting; pay ₹4,000 in cash', async () => {
-    await openNew('payments'); await fill('Supplier', 'Maa Tara Knitting');
-    if (!(await waitFor(`/5,265\.00 Cr/.test(T.get('Current balance'))`))) throw new Error('balance shows "' + await get('Current balance') + '"');
+  await step('agency payment form shows ₹5,265 owed to Maa Tara Knitting for knitting; pay ₹4,000 in cash', async () => {
+    await openNew('agencyPayments'); await fill('Agency / job worker', 'Maa Tara Knitting');
+    if (!(await waitFor(`/5,265\.00 Cr/.test(T.get('Owed to this agency'))`))) throw new Error('balance shows "' + await get('Owed to this agency') + '"');
     await fill('Amount (₹)', 4000); await fill('Mode', 'Cash');
     return save();
   });

@@ -643,9 +643,11 @@ const SCHEMAS = {
   },
   payments: {
     title: 'Supplier Payments', singular: 'Payment', col: 'payments', printTitle: 'PAYMENT VOUCHER',
+    where: d => { const p = byId('parties', d.party); return !(p && S.isAgency(p)); },
+    note: 'Payments to material suppliers (yarn, dyes, chemicals, packing). Job-work agencies are paid on the Agency / Job Worker Payments page.',
     layout: [
       { fields: [
-        F.no, F.date, F.party('Supplier', { onChange: (d, ctx) => { payParty(d, false); ctx.loadBalance(); } }),
+        F.no, F.date, F.party('Supplier', { filter: p => S.partyIs(p, 'Supplier') && !S.isAgency(p), onChange: (d, ctx) => { payParty(d, false); ctx.loadBalance(); } }),
         { k: '_bal', label: 'Current balance', type: 'calc', value: d => d._balText || '' },
         { k: 'amount', label: 'Amount (₹)', type: 'number', req: true, fmt: 'money', list: true },
         ...payFields(false), F.cleared, F.chequeCleared, F.chequeNote, F.remarks,
@@ -653,6 +655,22 @@ const SCHEMAS = {
       partsGrid('Paid in more than one way? List each part (the amount adds up by itself)', false),
     ],
     listCols: ['no', 'date', 'party', 'mode', 'bank', payDetailCol, { k: 'amount', label: 'Amount', fmt: 'money' }, { k: '_chq', label: 'Cheque', value: chequeState }],
+  },
+  agencyPayments: {
+    title: 'Agency / Job Worker Payments', singular: 'Agency Payment', col: 'payments', printTitle: 'PAYMENT VOUCHER',
+    where: d => { const p = byId('parties', d.party); return !!(p && S.isAgency(p)); },
+    note: 'Pay the knitting, dyeing and finishing agencies for their job work. The amount owed (job charges earned less earlier payments) shows as you pick the agency. See every charge and payment of one agency in its Party Ledger, or all agencies side by side in the Agency Summary.',
+    layout: [
+      { fields: [
+        F.no, F.date, F.party('Supplier', { label: 'Agency / job worker', filter: p => S.isAgency(p), onChange: (d, ctx) => { payParty(d, false); ctx.loadBalance(); } }),
+        { k: '_bal', label: 'Owed to this agency', type: 'calc', value: d => d._balText || '' },
+        { k: 'amount', label: 'Amount (₹)', type: 'number', req: true, fmt: 'money', list: true },
+        ...payFields(false), F.cleared, F.chequeCleared, F.chequeNote, F.remarks,
+      ] },
+      partsGrid('Paid in more than one way? List each part (the amount adds up by itself)', false),
+    ],
+    listCols: ['no', 'date', 'party', 'mode', 'bank', payDetailCol, { k: 'amount', label: 'Amount', fmt: 'money' }, { k: '_chq', label: 'Cheque', value: chequeState }],
+    formLinks: d => d.party ? [['Party Ledger', '#/report/partyLedger' + U.qs({ party: d.party })], ['Agency Summary', '#/report/agencies']] : [['Agency Summary', '#/report/agencies']],
   },
   labourPayments: {
     title: 'Labour Payments', singular: 'Labour Payment', col: 'labourPayments', printTitle: 'LABOUR PAYMENT VOUCHER',
@@ -1243,10 +1261,10 @@ const NAV = [
   { t: 'Masters', icon: 'db', kids: [['Items', 'items'], ['Parties', 'parties'], ['Units', 'units'], ['Locations & Godowns', 'locations'], ['Salesmen', 'salesmen'], ['Machines', 'machines'], ['Processes', 'processes'], ['BOM / Recipes', 'boms']] },
   { t: 'Purchase', icon: 'cart', kids: [['Purchase Orders', 'purchaseOrders'], ['Goods Receipt (GRN)', 'grn'], ['Purchase Bills', 'purchaseBills'], ['Supplier Payments', 'payments'], ['Pending POs', '#/report/poPending']] },
   { t: 'Inventory', icon: 'box', kids: [['Stock Summary', '#/report/stock'], ['Yarn Stock', '#/report/stockMovement?category=Yarn'], ['Godown Stock', '#/report/godownStock'], ['Stock Ledger', '#/report/stockLedger'], ['Yarn Issue to Knitting', 'yarnIssue'], ['Godown Transfer', 'godownTransfer'], ['All Transfers', 'transfers'], ['Opening / Adjustment', 'stockAdjust']] },
-  { t: 'Production', icon: 'factory', kids: [['Lot BOM', 'lotBoms'], ['Knitting', 'knitting'], ['Production Report', '#/report/knitDeliveries'], ['Receive Coloured Fabric', 'dyeing'], ['Finishing & Packing', 'finishing'], ['Processing Status', '#/report/processStatus'], ['Status Updates', 'jobStatus'], ['Job Work Register', '#/report/jobWork'], ['Agency Summary', '#/report/agencies'], ['Production Log', '#/report/production'], ['Batch / Lot Tracking', '#/report/lots'], ['Lot BOM vs Actual', '#/report/bomVsActual']] },
+  { t: 'Production', icon: 'factory', kids: [['Lot BOM', 'lotBoms'], ['Knitting', 'knitting'], ['Production Report', '#/report/knitDeliveries'], ['Receive Coloured Fabric', 'dyeing'], ['Finishing & Packing', 'finishing'], ['Processing Status', '#/report/processStatus'], ['Status Updates', 'jobStatus'], ['Job Work Register', '#/report/jobWork'], ['Agency Summary', '#/report/agencies'], ['Agency Payments', 'agencyPayments'], ['Production Log', '#/report/production'], ['Batch / Lot Tracking', '#/report/lots'], ['Lot BOM vs Actual', '#/report/bomVsActual']] },
   { t: 'Costing', icon: 'calc', kids: [['Lot Costing Sheet', '#/report/costing'], ['Item-wise Costing', '#/report/itemCosting'], ['Overhead Absorption', '#/report/overheads']] },
   { t: 'Sales', icon: 'tag', kids: [['Quotations', 'quotations'], ['Sales Orders', 'salesOrders'], ['Delivery Challans', 'deliveries'], ['Invoices', 'invoices'], ['Sale Bills & Dispatch', '#/report/dispatchLog'], ['Party Price List', 'priceList'], ['Pending Orders', '#/report/soPending']] },
-  { t: 'Finance & Accounts', icon: 'rupee', kids: [['Customer Receipts', 'receipts'], ['Supplier Payments', 'payments'], ['Bank & Cash Book', '#/report/bankBook'], ['Bank Entries', 'bankEntries'], ['Bank Reconciliation', '#/report/bankReco'], ['Cheques Not Cashed', '#/report/cheques'], ['Salesman Collections', '#/report/collections'], ['Bank & Cash Accounts', 'banks'],
+  { t: 'Finance & Accounts', icon: 'rupee', kids: [['Customer Receipts', 'receipts'], ['Supplier Payments', 'payments'], ['Agency Payments', 'agencyPayments'], ['Bank & Cash Book', '#/report/bankBook'], ['Bank Entries', 'bankEntries'], ['Bank Reconciliation', '#/report/bankReco'], ['Cheques Not Cashed', '#/report/cheques'], ['Salesman Collections', '#/report/collections'], ['Bank & Cash Accounts', 'banks'],
     ['Expenses', 'overheads'], ['Expense Report', '#/report/expenses'], ['Electricity Bills', 'powerBills'], ['EMI Payments', 'emiPayments'], ['EMI & Loan Status', '#/report/loans'], ['Loans', 'loans'], ['Labour Payments', 'labourPayments'],
     ['Party Ledger', '#/report/partyLedger'], ['Receivables', '#/report/outstanding?type=receivable'], ['Payables', '#/report/outstanding?type=payable'], ['Labour Payable', '#/report/labourPayable']] },
   { t: 'Staff & Salary', icon: 'users', kids: [['Staff', 'employees'], ['Attendance', 'attendance'], ['Attendance Sheet', '#/report/attendanceReport'], ['Salary & Advances', 'salary'], ['Salary Register', '#/report/salaryRegister']] },
