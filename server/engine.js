@@ -1880,7 +1880,7 @@ function buildReports(ctx) {
       const dyeRows = dyeList.map(e => Object.assign(base(e), {
         deliveries: e.deliveries.map(x => ({ t: dmy(x.date) + ' · ' + x.no + ': ' + kg(x.out) + ' kg coloured' + (x.rolls ? ' · ' + Math.round(x.rolls) + ' rolls' : '') + (x.last ? ' (last)' : ''),
           sub: 'from ' + kg(x.in) + ' kg grey' + (x.color ? ' · ' + x.color : '') })),
-        givenSub: (e.first ? 'from ' + dmy(e.first) : '') + (e.givenRolls ? (e.first ? ' · ' : '') + e.givenRolls + ' rolls' : ''),
+        givenSub: (e.givenRolls ? e.givenRolls + ' rolls' : '') + (e.first ? (e.givenRolls ? ' · ' : '') + 'since ' + dmy(e.first) : ''),
         out: e.out, outSub: e.deliveries.length ? 'from ' + kg(e.inSum) + ' kg grey' : '', rolls: e.rolls, color: [...new Set(e.deliveries.map(x => x.color).filter(Boolean))].join(', '),
         left: e.left, leftSub: e.leftRolls ? e.leftRolls + ' rolls pending' : '', status: e.status }));
       const dyeTable = {
@@ -1897,7 +1897,7 @@ function buildReports(ctx) {
       const finRows = finList.map(e => Object.assign(base(e), {
         deliveries: e.deliveries.map(x => ({ t: dmy(x.date) + ' · ' + x.no + ': ' + kg(x.out) + ' kg finished' + (x.rolls ? ' · ' + Math.round(x.rolls) + ' rolls' : '') + (x.last ? ' (last)' : ''),
           sub: 'from ' + kg(x.in) + ' kg coloured' })),
-        givenSub: (e.first ? 'from ' + dmy(e.first) : '') + (e.givenRolls ? (e.first ? ' · ' : '') + e.givenRolls + ' rolls' : ''),
+        givenSub: (e.givenRolls ? e.givenRolls + ' rolls' : '') + (e.first ? (e.givenRolls ? ' · ' : '') + 'since ' + dmy(e.first) : ''),
         out: e.out, outSub: e.deliveries.length ? 'from ' + kg(e.inSum) + ' kg coloured' : '', rolls: e.rolls, meters: e.meters,
         left: e.left, leftSub: e.leftRolls ? e.leftRolls + ' rolls pending' : '', status: e.status }));
       const finTable = {
