@@ -188,6 +188,7 @@ const SHORTCUTS = [
   ['/  or  Ctrl+K', 'Search the menu'],
   ['+  or  n', 'New entry on the current page'],
   ['Ctrl + S', 'Save the open form'],
+  ['Ctrl + H', 'Home (dashboard)'],
   ['Esc', 'Close a dialog, or clear the menu search'],
   ['?', 'Show this help'],
   ['d', 'Dashboard'], ['g', 'GRN'], ['b', 'Purchase Bills'], ['k', 'Knitting'], ['y', 'Dyeing / Colouring'],
@@ -207,6 +208,13 @@ function isTyping(el) {
 document.addEventListener('keydown', e => {
   if (!API.token || !API.user) return;              // only once signed in
   if ((e.ctrlKey || e.metaKey) && (e.key === 'k' || e.key === 'K')) { e.preventDefault(); focusMenuSearch(); return; }
+  if ((e.ctrlKey || e.metaKey) && (e.key === 's' || e.key === 'S')) { // save the open form from anywhere on the page
+    e.preventDefault();
+    const sb = document.querySelector('#main button[data-save]:not([disabled])');
+    if (sb) sb.click();
+    return;
+  }
+  if ((e.ctrlKey || e.metaKey) && (e.key === 'h' || e.key === 'H')) { e.preventDefault(); location.hash = '#/dashboard'; return; } // home
   if (isTyping(e.target) || e.altKey || e.ctrlKey || e.metaKey) return;  // the rest are plain single keys
   if (e.key === '/') { e.preventDefault(); focusMenuSearch(); return; }
   if (e.key === '?') { e.preventDefault(); showShortcuts(); return; }

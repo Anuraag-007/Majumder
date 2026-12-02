@@ -482,7 +482,7 @@ async function renderForm(main, key, id, query) {
     catch (e) { toast(e.message, 'err'); }
   }
 
-  const saveBtn = h('button', { class: 'btn primary', onclick: () => save(false) }, 'Save');
+  const saveBtn = h('button', { class: 'btn primary', 'data-save': '1', onclick: () => save(false) }, 'Save');
   const canEdit = Perm.can(s.area, 'edit') && Perm.can(S.areaOf(s.col, doc), 'edit');
   const canDelete = !isNew && canEdit && Perm.can(S.areaOf(s.col, doc), 'full') && !doc.system;
   ctx.readOnly = !canEdit;
@@ -501,7 +501,7 @@ async function renderForm(main, key, id, query) {
     guideEl,
     form,
   );
-  form.addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); save(false); } });
+  // Ctrl+S (save) is handled globally in app.js so it works from anywhere on the page.
   ctx.rerender();
   if (doc.party && s.fields.some(f => f.k === '_bal')) ctx.loadBalance();
   ctx.loadInfo();
