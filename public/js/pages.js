@@ -314,5 +314,48 @@ async function renderSettings(main) {
           if (!(await confirmBox('Load sample items, parties and a full month of purchase → knitting → dyeing → finishing → sales entries? Only works on an empty database.', 'Load demo'))) return;
           try { await API.post('/api/demo'); Cache.invalidate(); toast('Demo data loaded'); location.hash = '#/dashboard'; } catch (e) { toast(e.message, 'err'); }
         } }, 'Load demo data'))) : null,
+    isAdmin ? resetCard() : null,
   );
+}
+
+// "Danger zone": clear chosen kinds of data (or everything). A backup is taken first and your logins
+// and company settings are always kept.
+function resetCard() {
+  const CATS = [
+    ['Purchases', 'orders, GRNs, bills, supplier payments', ['purchaseOrders', 'grn', 'purchaseBills', 'payments']],
+    ['Production', 'knitting, dyeing, finishing, job charges, status, lot BOMs', ['knitting', 'dyeing', 'finishing', 'labourPayments', 'jobStatus', 'lotBoms']],
+    ['Sales & CRM', 'orders, challans, invoices, receipts, quotations, leads', ['salesOrders', 'deliveries', 'invoices', 'receipts', 'quotations', 'leads']],
+    ['Inventory movements', 'stock transfers and adjustments', ['transfers', 'stockAdjust']],
+    ['Bank, expenses & loans', 'bank entries, EMIs, electricity bills, expenses, loans', ['bankEntries', 'emiPayments', 'powerBills', 'overheads', 'loans']],
+    ['Staff & salary', 'employees, attendance, salary', ['employees', 'attendance', 'salary']],
+    ['Masters', 'items, parties, locations, machines, processes, recipes, price list, salesmen, bank accounts', ['units', 'items', 'parties', 'locations', 'machines', 'processes', 'boms', 'priceList', 'salesmen', 'banks']],
+  ];
+  const picked = new Set();
+  const conf = { text: '' };
+  const btn = h('button', { class: 'btn danger', disabled: true }, icon('trash', 16), 'Reset the selected data');
+  const sync = () => { btn.disabled = !(picked.size && conf.text.trim().toUpperCase() === 'RESET'); };
+  const boxes = CATS.map(([name, detail, cols]) => {
+    const cb = h('input', { type: 'checkbox', onchange: e => { if (e.target.checked) cols.forEach(c => picked.add(c)); else cols.forEach(c => picked.delete(c)); allCb.checked = picked.size >= CATS.reduce((n, c) => n + c[2].length, 0); sync(); } });
+    return { cb, el: h('label', { class: 'check reset-row' }, cb, h('span', null, h('b', null, name), h('small', { class: 'muted' }, ' — ' + detail))), cols };
+  });
+  const allCb = h('input', { type: 'checkbox', onchange: e => { boxes.forEach(b => { b.cb.checked = e.target.checked; b.cols.forEach(c => e.target.checked ? picked.add(c) : picked.delete(c)); }); sync(); } });
+  const confInput = h('input', { type: 'text', placeholder: 'Type RESET to confirm', autocomplete: 'off', oninput: e => { conf.text = e.target.value; sync(); }, style: { maxWidth: '220px' } });
+  btn.onclick = async () => {
+    const cols = [...picked];
+    if (!(await confirmBox('This permanently clears the ticked data for everyone. Your logins and company settings are kept, a safety copy is saved on the server, and a backup file downloads to this device first. This cannot be undone from the app. Continue?', 'Reset data', true))) return;
+    try {
+      const res = await fetch('/api/backup', { headers: { Authorization: 'Bearer ' + API.token } });
+      if (!res.ok) throw new Error('Could not make a backup first — reset cancelled.');
+      U.download('erp-backup-before-reset-' + U.today() + '.json', await res.text(), 'application/json');
+      await API.post('/api/reset', { cols });
+      Cache.invalidate();
+      toast('Data reset. A backup downloaded and a server copy was kept.');
+      location.hash = '#/dashboard'; location.reload();
+    } catch (e) { toast(e.message, 'err'); }
+  };
+  return h('section', { class: 'card danger-zone' },
+    h('h3', null, 'Reset data (danger zone)'),
+    h('p', { class: 'muted' }, 'Clear the ticked kinds of data to start fresh. Your logins, roles and company settings always stay. A backup is downloaded to this device and a copy kept on the server before anything is cleared — but this still cannot be undone from inside the app, so keep that backup safe.'),
+    h('div', { class: 'reset-list' }, h('label', { class: 'check reset-row' }, allCb, h('span', null, h('b', null, 'Everything'), h('small', { class: 'muted' }, ' — a full fresh start (all business data)'))), ...boxes.map(b => b.el)),
+    h('div', { class: 'reset-confirm' }, confInput, btn));
 }

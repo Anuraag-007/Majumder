@@ -505,6 +505,20 @@ async function api(req, res, url) {
     logAct(user, 'loaded the demo data', '', null, '');
     return send(res, 200, { ok: true });
   }
+  if (parts[0] === 'reset' && method === 'POST') {
+    if (user.role !== 'admin') throw fail(403, 'Only an administrator can reset data');
+    const body = await readBody(req);
+    const KEEP = new Set(['users', 'roles']); // logins are never wiped this way
+    const cols = [...new Set((Array.isArray(body && body.cols) ? body.cols : []).filter(c => db.COLLECTIONS.includes(c) && !KEEP.has(c)))];
+    if (!cols.length) throw fail(400, 'Choose at least one kind of data to clear');
+    // A full safety copy of the database before anything is wiped.
+    db.copyTo(db.FILE.replace(/\.sqlite$/, '') + '-before-reset-' + new Date().toISOString().replace(/[:.]/g, '-') + '.sqlite');
+    for (const c of cols.concat('approvals')) if (db.COLLECTIONS.includes(c)) { db.data[c] = []; delete db.data.counters[c]; }
+    seed.ensureBase(db.data); // bring back the built-in units, stores, cash account, roles and admin
+    db.save();
+    logAct(user, 'reset data', '', null, cols.join(', '));
+    return send(res, 200, { ok: true, cleared: cols });
+  }
 
   const col = parts[0], id = parts[1];
   if (!COLS[col]) throw fail(404, 'Unknown resource');

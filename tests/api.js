@@ -644,6 +644,18 @@ const ok = (c, msg) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + 
   for (const n of ['cheques', 'stockMovement', 'godownStock', 'jobWork', 'processStatus', 'customer', 'followUps', 'bankBook', 'bankReco', 'expenses', 'loans', 'powerBills', 'salaryRegister', 'attendanceReport', 'salesRegister', 'purchaseRegister', 'gstr1', 'gstr3b', 'partyGst']) {
     const x = await call('GET', '/api/report/' + n + '?party=' + wbg.id + '&account=' + sbi.id); ok(x.s === 200, 'report ' + n + (x.s !== 200 ? ' ' + x.j.error : ''));
   }
+  // ---- data reset (admin only; keeps logins, re-seeds base) ---- (runs last: it clears data)
+  { const opT = (await call('POST', '/api/login', { username: 'op', password: 'secret1' })).j.token; const save = T; T = opT;
+    r = await call('POST', '/api/reset', { cols: ['invoices'] }); ok(r.s === 403, 'a non-admin cannot reset data'); T = save; }
+  r = await call('POST', '/api/reset', { cols: ['users', 'roles'] }); ok(r.s === 400, 'reset refuses when only protected logins are chosen');
+  r = await call('POST', '/api/reset', { cols: ['invoices', 'receipts'] }); ok(r.s === 200, 'admin clears chosen data');
+  ok((await call('GET', '/api/invoices')).j.length === 0 && (await call('GET', '/api/receipts')).j.length === 0, 'the chosen collections are emptied');
+  ok((await call('GET', '/api/items')).j.length > 0, 'data not chosen (items) is kept');
+  ok((await call('POST', '/api/login', { username: 'op', password: 'secret1' })).s === 200, 'logins survive a reset');
+  r = await call('POST', '/api/reset', { cols: ['units', 'items', 'parties', 'locations', 'machines', 'processes', 'boms', 'priceList', 'salesmen', 'banks', 'purchaseOrders', 'grn', 'purchaseBills', 'payments', 'transfers', 'stockAdjust', 'knitting', 'dyeing', 'finishing', 'overheads', 'labourPayments', 'salesOrders', 'deliveries', 'invoices', 'receipts', 'leads', 'quotations', 'jobStatus', 'bankEntries', 'employees', 'attendance', 'salary', 'loans', 'emiPayments', 'powerBills', 'lotBoms'] }); ok(r.s === 200, 'full reset (everything) runs');
+  ok((await call('GET', '/api/parties')).j.length === 0, 'a full reset clears the masters');
+  ok((await call('GET', '/api/units')).j.length > 0 && (await call('GET', '/api/banks')).j.some(b => b.id === 'CASH'), 'base units and the cash account are re-seeded after a full reset');
+
   console.log(fails ? fails + ' FAILED' : 'ALL PASSED');
   process.exitCode = fails ? 1 : 0;
 })().catch(e => console.log('ERR', e)).finally(() => { srv.kill(); if (/Error/.test(log)) console.log('SERVER LOG:\n' + log); });

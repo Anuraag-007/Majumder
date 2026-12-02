@@ -112,6 +112,12 @@ h3 { font-size: 13.5px; margin: 0 0 12px; font-weight: 650; color: var(--text); 
 .btn:disabled { opacity: .55; cursor: default; }
 .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
 .btn.primary:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
+.danger-zone { border-color: var(--danger-line); }
+.danger-zone h3 { color: var(--danger); }
+.reset-list { display: grid; gap: 9px; margin: 12px 0 14px; }
+.reset-row { align-items: flex-start; gap: 9px; }
+.reset-row small { font-weight: 400; }
+.reset-confirm { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 .btn.danger { background: var(--danger); border-color: var(--danger); color: #fff; }
 .btn.danger-ghost { color: var(--danger); border-color: var(--danger-line); background: transparent; }
 .btn.danger-ghost:hover { background: var(--danger-soft); }
