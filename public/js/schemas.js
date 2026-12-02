@@ -529,7 +529,7 @@ const SCHEMAS = {
     note: 'Main Store and Finished Goods Store are built in. Add more godowns with type Godown: finished goods can be kept, moved and sold from any of them. Every agency (a party of type Job Worker, or one that ticks knitting, dyeing or finishing) gets a location of its own here, named after it, that holds the material sent to it. Knitting Factory and Color Factory are for work done in your own factory: tick "Not in use" on them if all work goes to agencies.',
     layout: [{ fields: [
       { k: 'name', label: 'Location name', type: 'text', req: true, w: 2, list: true },
-      { k: 'type', label: 'Type', type: 'select', options: ['Store', 'Godown', 'Factory', 'Job Worker'], def: 'Godown', list: true, help: 'Godown = holds finished goods for sale' },
+      { k: 'type', label: 'Type', type: 'select', options: d => ['Store', 'Godown', 'Factory'].concat(d && (d.party || d.type === 'Job Worker') ? ['Job Worker'] : []), def: 'Godown', list: true, help: 'Godown = holds finished goods for sale. Agency (Job Worker) locations are made for you when you add the agency in Parties.' },
       { k: 'inactive', label: 'Not in use (hide it on entry screens)', type: 'check', w: 2, list: true },
       { k: 'remarks', label: 'Remarks', type: 'textarea', w: 4, list: true },
     ] }],
