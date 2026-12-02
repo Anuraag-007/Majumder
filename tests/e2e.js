@@ -188,7 +188,7 @@ async function accessMatrix() {
 // What each department must (yes) and must not (no) be able to open. Written by hand, independent of the role table.
 const SPOT = {
   purchase: { yes: ['purchaseOrders', 'purchaseBills', 'items', 'parties', 'boms'], no: ['knitting', 'dyeing', 'invoices', 'receipts', 'users'] },
-  store: { yes: ['grn', 'yarnIssue', 'stockAdjust'], no: ['knitting', 'invoices', 'purchaseBills', 'payments'] },
+  store: { yes: ['grn', 'yarnIssue', 'stockAdjust', 'purchaseBills'], no: ['knitting', 'invoices', 'payments'] },
   knitting: { yes: ['knitting', 'greyTransfer'], no: ['dyeing', 'finishing', 'invoices', 'grn', 'yarnIssue', 'purchaseOrders', 'labourPayments'] },
   dyeing: { yes: ['dyeing', 'lotBoms'], no: ['knitting', 'finishing', 'invoices', 'purchaseOrders', 'receipts'] },
   finishing: { yes: ['finishing'], no: ['knitting', 'dyeing', 'invoices', 'grn'] },
@@ -313,6 +313,16 @@ async function run() {
     const po = (await api('/api/purchaseOrders'))[0];
     return po.taxable === 264250 && po.tax === 15065 && po.total === 279315 && po.cgst === 7532.5 && po.igst === 0 ? po.no : false;
   });
+  await step('supplier bill SM/101 is entered with its 4 items (the bill comes with the goods); total 2,79,315', async () => {
+    await openNew('purchaseBills');
+    await fill('Supplier', 'Shree Mills'); await fill('Supplier bill no', 'SM/101');
+    const lines = [['Y30', 1000], ['DRED', 20], ['SODA', 100], ['POLY', 50]];
+    for (let i = 0; i < lines.length; i++) { if (i) await addLine(0); await grid(0, i, 'Item', lines[i][0]); await grid(0, i, 'Qty', lines[i][1]); }
+    await shot('02-purchase-bill');
+    await save();
+    const b = (await api('/api/purchaseBills'))[0];
+    return b.total === 279315 ? b.no : false;
+  });
   await checkAccess('purchase');
 
   /* ---- Store ---- */
@@ -326,9 +336,9 @@ async function run() {
     await shot('03-guide-no-yarn');
     return 'shown';
   });
-  await step('GRN against PO-0001 loads the 4 pending lines; the yarn shows its automatic lot number L-0001 (greyed), the dye none', async () => {
+  await step('GRN against bill SM/101 loads the 4 lines; the yarn shows its automatic lot number L-0001 (greyed), the dye none', async () => {
     await openNew('grn');
-    await fill('Supplier', 'Shree Mills'); await fill('Against PO', 'PO-0001');
+    await fill('Supplier', 'Shree Mills'); await fill('Against Purchase Bill', 'SM/101');
     const n = await ev('T.rows(0)'); if (n !== 4) throw new Error(n + ' lines loaded');
     const lotBox = `(() => { const g = document.querySelectorAll('.form table.grid')[0]; const c = [...g.querySelectorAll('thead th')].map(t => t.textContent.replace('*', '').trim()).indexOf('Lot no'); return g.querySelectorAll('tbody tr:not(.hint-row)')[0].cells[c].querySelector('input'); })()`;
     await waitFor(`/^L-0001 \\(auto\\)$/.test(${lotBox}.placeholder)`);
@@ -365,14 +375,12 @@ async function run() {
   await checkAccess('store');
 
   /* ---- Purchase bill ---- */
-  begin('4. Purchase Department: supplier bill against GRN');
+  begin('4. Purchase Department: the bill is received into stock');
   await step('signs in', () => login('purchase1', PASS));
-  await step('bill SM/101 against GRN-0001 copies lines with GST', async () => {
-    await openNew('purchaseBills');
-    await fill('Supplier', 'Shree Mills'); await fill('Supplier bill no', 'SM/101'); await fill('Against GRN', 'GRN-0001');
-    return save();
+  await step('GRN-0001 was received against bill SM/101, and the bill total is 2,79,315', async () => {
+    const g = (await api('/api/grn'))[0], b = (await api('/api/purchaseBills'))[0];
+    return g.billId === b.id && b.total === 279315 ? b.no : JSON.stringify({ billId: g.billId, bill: b.id });
   });
-  await step('bill total 2,79,315', async () => { const b = (await api('/api/purchaseBills'))[0]; return b.total === 279315 ? b.no : false; });
 
   /* ---- Accounts: payment ---- */
   begin('5. Finance & Accounts: supplier payment');
@@ -672,7 +680,7 @@ async function run() {
   await step('GST: output ₹8,450 − input ₹15,065 = −₹6,615 (credit)', async () => { const g = (await api('/api/report/gst')).rows[0]; return near(g.net, 8450 - 15065); });
   await step('pending sales order: nothing pending (300 of 300 dispatched)', async () => (await api('/api/report/soPending')).rows.length === 0);
   await step('dashboard shows 0 open sales orders once fully dispatched', async () => (await api('/api/report/dashboard')).kpi.pendingSO === 0);
-  await step('pending purchase: none (all received)', async () => (await api('/api/report/poPending')).rows.length === 0);
+  await step('pending purchase: the PO stays open (goods were received through the supplier bill, not the PO)', async () => (await api('/api/report/poPending')).rows.length > 0);
   await step('party ledger for Kolkata ends at ₹82,300 Dr', async () => {
     const p = (await api('/api/parties')).find(x => x.name === 'Kolkata Garments');
     const l = await api('/api/report/partyLedger?party=' + p.id); const last = l.rows[l.rows.length - 1];

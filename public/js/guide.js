@@ -155,9 +155,9 @@ const Guide = (() => {
     purchaseOrders: () => [noSuppliers()],
     grn: d => {
       const out = [noSuppliers()];
-      if (d.party && !d.poId) {
-        const open = Cache.list('purchaseOrders').filter(po => po.party === d.party && po.status !== 'Cancelled' && pendingFrom(po, 'grn', 'poId', d.id).length);
-        if (open.length) out.push(note('tip', (open.length === 1 ? 'Purchase order ' + open[0].no + ' from this supplier is' : open.length + ' purchase orders from this supplier (' + nos(open) + ') are') + ' still to be received: choose it in "Against PO" to load the pending quantities.'));
+      if (d.party && !d.billId) {
+        const open = Cache.list('purchaseBills').filter(b => b.party === d.party && !Cache.list('grn').some(g => g.billId === b.id && g.id !== d.id));
+        if (open.length) out.push(note('tip', (open.length === 1 ? 'Bill ' + (open[0].billNo || open[0].no) + ' from this supplier is' : open.length + ' bills from this supplier are') + ' not yet received: choose it in "Against Purchase Bill" to load its items.'));
       }
       const seen = new Set();
       for (const l of d.lines || []) {
@@ -174,11 +174,8 @@ const Guide = (() => {
     },
     purchaseBills: d => {
       const out = [noSuppliers()];
-      if (d.party && !d.grnId) {
-        const open = Cache.list('grn').filter(g => g.party === d.party && !Cache.list('purchaseBills').some(b => b.grnId === g.id && b.id !== d.id));
-        out.push(open.length
-          ? note('tip', 'Not billed yet from this supplier: ' + nos(open) + '. Choose the GRN in "Against GRN" to copy its lines and rates.')
-          : note('warn', 'Every GRN from ' + partyName(d.party) + ' is already billed. A bill normally follows a GRN: check the supplier, or ask the Store whether the goods have been received.', 'grn'));
+      if (d.party && d.id && !Cache.list('grn').some(g => g.billId === d.id)) {
+        out.push(note('tip', 'Goods not received against this bill yet. The Store takes them into stock with a GRN "Against Purchase Bill".', 'grn'));
       }
       return out;
     },

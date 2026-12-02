@@ -16,6 +16,7 @@ const lotTracked = id => S.LOT_CATEGORIES.includes((itemOf(id) || {}).category);
 const partyName = id => { const p = byId('parties', id); return p ? p.name : ''; };
 
 const REF_LABEL = {
+  purchaseBills: r => (r.billNo ? r.billNo + ' · ' : '') + (r.no || ''),
   items: r => (r.code ? r.code + ' · ' : '') + r.name,
   parties: r => r.name + (r.city ? ' (' + r.city + ')' : ''),
   units: r => r.code + ' - ' + r.name,
@@ -609,9 +610,10 @@ const SCHEMAS = {
     layout: [
       { fields: [
         F.no, F.date, F.party('Supplier', { filter: p => p.type === 'Supplier' || p.type === 'Both' }),
-        { k: 'poId', label: 'Against PO', type: 'ref', ref: 'purchaseOrders', filter: (r, d) => r.party === d.party && r.status !== 'Cancelled',
-          help: 'Loads pending PO quantities',
-          onChange: (d) => { const po = byId('purchaseOrders', d.poId); if (po) d.lines = pendingFrom(po, 'grn', 'poId', d.id).map(l => ({ item: l.item, lot: '', qty: l.qty, rate: l.rate })); } },
+        { k: 'billId', label: 'Against Purchase Bill', type: 'ref', ref: 'purchaseBills',
+          filter: (r, d) => r.party === d.party && !Cache.list('grn').some(g => g.billId === r.id && g.id !== d.id),
+          help: 'Loads the supplier bill\'s items',
+          onChange: (d) => { const b = byId('purchaseBills', d.billId); if (b) d.lines = (b.lines || []).map(l => ({ item: l.item, lot: '', qty: S.num(l.qty), rate: S.num(l.rate) })); } },
         { k: 'location', label: 'Received at', type: 'ref', ref: 'locations', def: 'STORE', req: true },
         { k: 'challanNo', label: 'Supplier challan no', type: 'text' },
         { k: 'vehicleNo', label: 'Vehicle no', type: 'text' },
@@ -619,7 +621,7 @@ const SCHEMAS = {
       { grid: { k: 'lines', title: 'Items received', cols: [C.item(S.CATEGORIES, { onChange: fillPurchaseLine }), C.lotAuto, C.qty('Qty received'), C.unit, C.rolls, C.rate, C.amount] } },
       { fields: [F.remarks] },
     ],
-    listCols: ['no', 'date', 'party', { k: 'poId', label: 'PO' }, 'challanNo', { k: 'total', label: 'Value', fmt: 'money' }],
+    listCols: ['no', 'date', 'party', { k: 'billId', label: 'Bill', value: d => { const b = byId('purchaseBills', d.billId); return b ? (b.billNo || b.no || '') : ''; } }, 'challanNo', { k: 'total', label: 'Value', fmt: 'money' }],
   },
   purchaseBills: {
     title: 'Purchase Bills', singular: 'Purchase Bill', col: 'purchaseBills', printTitle: 'PURCHASE BILL',
@@ -629,9 +631,6 @@ const SCHEMAS = {
         { k: 'billNo', label: 'Supplier bill no', type: 'text', req: true, list: true },
         { k: 'billDate', label: 'Bill date', type: 'date', def: () => U.today() },
         { k: '_info', label: 'Payment status', type: 'calc', w: 2, value: d => d._infoText || '', show: d => !!d.id },
-        { k: 'grnId', label: 'Against GRN', type: 'ref', ref: 'grn',
-          filter: (r, d) => r.party === d.party && !Cache.list('purchaseBills').some(b => b.grnId === r.id && b.id !== d.id),
-          onChange: d => { const g = byId('grn', d.grnId); if (g) d.lines = g.lines.map(l => ({ item: l.item, qty: l.qty, rate: l.rate, gst: S.num((itemOf(l.item) || {}).gst) })); } },
       ] },
       { grid: { k: 'lines', title: 'Bill items', cols: [C.item(S.CATEGORIES, { onChange: fillPurchaseLine }), C.qty(), C.unit, C.rate, C.gst, C.amount] } },
       { fields: [{ k: 'freight', label: 'Transport / freight (₹)', type: 'number', fmt: 'money' }, { k: 'otherCharges', label: 'Other charges (₹)', type: 'number', fmt: 'money' }, F.remarks] },

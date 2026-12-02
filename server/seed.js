@@ -25,8 +25,8 @@ const PRESET_ROLES = [
   { id: 'operator', name: 'Data Entry (all modules)', description: 'Can enter and edit in every module but cannot delete', perms: Object.assign(ALL('edit'), { dashboard: 'none', rep_costing: 'none', rep_accounts: 'none', rep_gst: 'none', approvals: 'none', salary: 'none', banking: 'none', support: 'none' }) },
   { id: 'purchase', name: 'Purchase Department', description: 'Raises POs, books supplier bills',
     perms: { masters: 'edit', purchaseOrders: 'full', grn: 'view', purchaseBills: 'full', payments: 'view', rep_purchase: 'view', rep_inventory: 'view' } },
-  { id: 'store', name: 'Store / Inventory', description: 'Receives material (GRN), issues yarn, keeps stock',
-    perms: { purchaseOrders: 'view', grn: 'full', storeTransfers: 'full', stockAdjust: 'edit', rep_inventory: 'view', rep_purchase: 'view' } },
+  { id: 'store', name: 'Store / Inventory', description: 'Receives material (GRN against the supplier bill), issues yarn, keeps stock',
+    perms: { purchaseOrders: 'view', purchaseBills: 'view', grn: 'full', storeTransfers: 'full', stockAdjust: 'edit', rep_inventory: 'view', rep_purchase: 'view' } },
   { id: 'knitting', name: 'Knitting Department', description: 'Knitting production and grey fabric dispatch to color factory',
     perms: { knitting: 'full', greyTransfer: 'full', jobStatus: 'full', lotBoms: 'edit', rep_production: 'view', rep_inventory: 'view' } },
   { id: 'dyeing', name: 'Dyeing / Color Department', description: 'Dyeing batches and chemical consumption',
@@ -40,7 +40,7 @@ const PRESET_ROLES = [
       rep_accounts: 'view', rep_gst: 'view', rep_purchase: 'view', rep_sales: 'view', rep_costing: 'view', rep_inventory: 'view' } },
 ];
 // Areas added after the first release: ready-made roles that have never had them set get the preset level.
-const NEW_AREAS = ['labourPayments', 'approvals', 'leads', 'jobStatus', 'quotations', 'banking', 'loans', 'powerBills', 'staff', 'salary', 'rep_gst', 'lotBoms', 'support'];
+const NEW_AREAS = ['labourPayments', 'approvals', 'leads', 'jobStatus', 'quotations', 'banking', 'loans', 'powerBills', 'staff', 'salary', 'rep_gst', 'lotBoms', 'support', 'purchaseBills'];
 
 function ensureBase(data) {
   const stamp = { createdAt: now(), createdBy: 'system' };
