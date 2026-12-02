@@ -33,6 +33,12 @@ function renderLogin(message) {
 
 function navTarget(t) { return t.startsWith('#') ? t : '#/list/' + t; }
 
+// Single-key "go to" shortcuts for the most-used screens; the letter is shown in the sidebar, e.g. "Knitting (k)".
+const GOTO = [['d', '#/dashboard'], ['g', 'grn'], ['b', 'purchaseBills'], ['k', 'knitting'], ['y', 'dyeing'],
+  ['f', 'finishing'], ['o', 'salesOrders'], ['i', 'invoices'], ['r', 'receipts'], ['p', 'payments'], ['a', 'agencyPayments'], ['m', 'items']];
+const GOTO_KEY = {}, GOTO_BY_KEY = {};
+for (const [k, t] of GOTO) { GOTO_KEY[t] = k; GOTO_BY_KEY[k] = t; }
+
 function buildShell() {
   navEl = h('nav', { class: 'nav', 'aria-label': 'Modules' });
   const openKey = 'erp_nav_open';
@@ -40,10 +46,10 @@ function buildShell() {
   try { open = JSON.parse(localStorage.getItem(openKey) || '{}'); } catch (e) { open = {}; }
   for (const g of NAV) {
     if (g.href === '#/reports' && !Perm.target('#/reports')) continue;
-    if (g.href) { navEl.appendChild(h('a', { class: 'nav-top', href: g.href, 'data-match': g.href }, icon(g.icon), h('span', null, g.href === '#/dashboard' && !Perm.can('dashboard') ? 'Home' : g.t))); continue; }
+    if (g.href) { const a = h('a', { class: 'nav-top', href: g.href, 'data-match': g.href }, icon(g.icon), h('span', null, g.href === '#/dashboard' && !Perm.can('dashboard') ? 'Home' : g.t)); if (GOTO_KEY[g.href]) a.appendChild(h('span', { class: 'nav-key' }, '(' + GOTO_KEY[g.href] + ')')); navEl.appendChild(a); continue; }
     if (g.kids && !g.kids.some(([, t]) => Perm.target(t))) continue;
     const kids = g.kids.filter(([, t]) => Perm.target(t));
-    const list = h('div', { class: 'nav-kids' }, kids.map(([label, t]) => h('a', { href: navTarget(t), 'data-match': navTarget(t) }, label)));
+    const list = h('div', { class: 'nav-kids' }, kids.map(([label, t]) => { const a = h('a', { href: navTarget(t), 'data-match': navTarget(t) }, label); if (GOTO_KEY[t]) a.appendChild(h('span', { class: 'nav-key' }, '(' + GOTO_KEY[t] + ')')); return a; }));
     const grp = h('div', { class: 'nav-group' + (open[g.t] ? ' open' : '') },
       h('button', { class: 'nav-top', 'aria-expanded': String(!!open[g.t]), onclick: e => {
         grp.classList.toggle('open'); open[g.t] = grp.classList.contains('open'); e.currentTarget.setAttribute('aria-expanded', String(open[g.t]));
@@ -179,12 +185,14 @@ function focusMenuSearch() {
   navSearchEl.focus(); navSearchEl.select();
 }
 const SHORTCUTS = [
-  ['/', 'Search the menu'],
-  ['Ctrl + K', 'Search the menu'],
-  ['n', 'New entry (on a list page)'],
+  ['/  or  Ctrl+K', 'Search the menu'],
+  ['+  or  n', 'New entry on the current page'],
   ['Ctrl + S', 'Save the open form'],
   ['Esc', 'Close a dialog, or clear the menu search'],
   ['?', 'Show this help'],
+  ['d', 'Dashboard'], ['g', 'GRN'], ['b', 'Purchase Bills'], ['k', 'Knitting'], ['y', 'Dyeing / Colouring'],
+  ['f', 'Finishing'], ['o', 'Sales Orders'], ['i', 'Invoices'], ['r', 'Receipts'], ['p', 'Supplier Payments'],
+  ['a', 'Agency Payments'], ['m', 'Items'],
 ];
 function showShortcuts() {
   const body = h('div', { class: 'shortcuts' }, SHORTCUTS.map(([k, d]) =>
@@ -202,10 +210,13 @@ document.addEventListener('keydown', e => {
   if (isTyping(e.target) || e.altKey || e.ctrlKey || e.metaKey) return;  // the rest are plain single keys
   if (e.key === '/') { e.preventDefault(); focusMenuSearch(); return; }
   if (e.key === '?') { e.preventDefault(); showShortcuts(); return; }
-  if (e.key === 'n' || e.key === 'N') {
+  if (e.key === 'n' || e.key === 'N' || e.key === '+') { // new entry on the current page
     const nb = document.querySelector('#main a.btn.primary[href*="/edit/"]');
     if (nb && /\/new$/.test(nb.getAttribute('href') || '')) { e.preventDefault(); location.hash = nb.getAttribute('href'); }
+    return;
   }
+  const g = GOTO_BY_KEY[e.key]; // single-key "go to" a screen
+  if (g && Perm.target(g)) { e.preventDefault(); location.hash = navTarget(g); }
 });
 
 API.onAuthLost = () => renderLogin('Your session has ended. Please sign in again.');

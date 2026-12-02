@@ -158,6 +158,9 @@ h3 { font-size: 13.5px; margin: 0 0 12px; font-weight: 650; color: var(--text); 
 .nav-kids a { display: block; padding: 6px 10px; border-radius: 6px; color: var(--side-text); text-decoration: none; font-size: 13px; }
 .nav-kids a:hover { color: #fff; background: var(--side-2); }
 .nav-kids a.active { color: #fff; background: var(--accent-soft); box-shadow: inset 2px 0 0 var(--accent); }
+.nav-kids a { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.nav-key { font-size: 11px; color: var(--side-muted); font-weight: 600; letter-spacing: .02em; }
+.nav-top .nav-key { margin-left: auto; }
 .nav-search { margin: 6px 12px 8px; padding: 8px 10px; width: calc(100% - 24px); box-sizing: border-box; border-radius: 7px; border: 1px solid var(--side-line); background: var(--side-2); color: var(--side-text); font: inherit; font-size: 13px; }
 .nav-search::placeholder { color: var(--side-muted); }
 .nav-search:focus { outline: none; border-color: var(--accent); }
