@@ -1431,7 +1431,7 @@ function buildReports(ctx) {
         return {
           no: d.no, date: dmy(d.date), party: pName(d.party), city: (parties[d.party] || {}).city || '', salesman: smName(salesmanOf(d)),
           lots: [...lots.values()].map(e => ({ t: iName(e.item), sub: [e.lot && 'Lot ' + e.lot, r3(e.kg) + ' kg', e.rolls && Math.round(e.rolls) + ' rolls'].filter(Boolean).join(' · ') })),
-          kg: r3(k), rolls: Math.round(n), total: num(d.total), paid: b.paid, modes: tags, _link: link('invoices', d.id),
+          kg: r3(k), rolls: Math.round(n), total: num(d.total), paid: b.paid, due: r2(b.due), modes: tags, _link: link('invoices', d.id),
         };
       });
       return {
@@ -1443,7 +1443,7 @@ function buildReports(ctx) {
           pdf: 'Download sales PDF', totalLabel: 'Total sale bills',
           columns: [Object.assign(C('no', 'Invoice & date'), { sub: 'date' }), Object.assign(C('party', 'Customer & city'), { sub: 'city' }), C('salesman', 'Salesman'), C('lots', 'Fabric & lot details', 'lines'),
             C('kg', 'Billed weight (kg)', 'qty', true), Object.assign(C('rolls', 'Rolls', 'int', true), { tone: 'info' }), Object.assign(C('total', 'Bill value', 'money', true), { tone: 'strong' }),
-            Object.assign(C('paid', 'Collected', 'money', true), { tone: 'ok', dash: true }), C('modes', 'Payment', 'tags')],
+            Object.assign(C('paid', 'Collected', 'money', true), { tone: 'ok', dash: true }), Object.assign(C('due', 'Balance due', 'money', true), { tone: 'warn', dash: true }), C('modes', 'Payment', 'tags')],
           rows,
         }],
       };

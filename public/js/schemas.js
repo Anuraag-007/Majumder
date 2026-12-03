@@ -1161,7 +1161,7 @@ const SCHEMAS = {
   },
   invoices: {
     title: 'Sales Invoices', singular: 'Invoice', col: 'invoices', printTitle: 'TAX INVOICE', credit: true,
-    note: 'Pick a delivery challan to bill it, or enter lots directly (stock then leaves the godown with the invoice). Part payments and credit sales show in the Payment column; record money received in Payment Receipts.',
+    note: 'Pick a delivery challan to bill it, or enter lots directly (stock then leaves the godown with the invoice). Record any payment taken now in the "Payment received" section below (it is saved as a receipt against this bill); the rest stays outstanding and later payments go in Payment Receipts.',
     info: payInfo, listExtra: 'billStatus',
     layout: [
       { fields: [
@@ -1181,6 +1181,12 @@ const SCHEMAS = {
         onEdit: (d, r, ctx) => { if (r && !d.challanId) ctx.autoRolls(r, d.location || 'FG'); } } },
       { fields: [{ k: 'freight', label: 'Freight (₹)', type: 'number', fmt: 'money' }, { k: 'otherCharges', label: 'Other charges (₹)', type: 'number', fmt: 'money' }, { k: 'discount', label: 'Discount (₹)', type: 'number', fmt: 'money' }, F.remarks] },
       { totals: true },
+      { title: 'Payment received against this bill (optional)', fields: [
+        { k: 'recvAmount', label: 'Amount received now (₹)', type: 'number', fmt: 'money', help: 'Leave blank for a credit sale. Saving the invoice records this as a receipt against this bill; the rest stays outstanding.' },
+        { k: 'recvMode', label: 'Mode', type: 'select', options: S.PAY_MODES, def: 'Cash', show: d => S.num(d.recvAmount) > 0 },
+        { k: 'recvBank', label: 'Received into (account)', type: 'ref', ref: 'banks', show: d => S.num(d.recvAmount) > 0 && d.recvMode && d.recvMode !== 'Cash' },
+        { k: 'recvRef', label: 'Cheque / UPI / transaction no', type: 'text', show: d => S.num(d.recvAmount) > 0 && d.recvMode && d.recvMode !== 'Cash' },
+      ] },
     ],
     listCols: ['no', 'date', 'party', 'salesman', { k: 'challanId', label: 'Challan' }, { k: 'taxable', label: 'Taxable', fmt: 'money' }, { k: 'tax', label: 'GST', fmt: 'money' }, { k: 'total', label: 'Total', fmt: 'money' },
       { k: '_due', label: 'Balance', fmt: 'money', value: d => (billOf(d) || {}).due }, { k: '_st', label: 'Payment', value: d => (billOf(d) || {}).status || '' }],

@@ -303,9 +303,29 @@ function saveRecord(col, body, user, existing) {
   if (existing) db.data[col] = list.map(r => r.id === doc.id ? doc : r);
   else list.push(doc);
   if (col === 'parties') seed.syncAgencies(db.data); // an agency gets (or renames) its own stock location
+  if (col === 'invoices') syncInvoiceReceipt(doc, user); // keep the payment taken on the bill as a linked receipt
   db.save();
   logAct(user, existing ? 'changed' : 'created', col, doc, existing ? changes(existing, doc) : '');
   return col === 'users' ? publicUser(doc) : doc;
+}
+
+// An invoice can capture a payment on the bill itself; keep one linked receipt (fromInvoice) in step with it.
+function syncInvoiceReceipt(inv, user) {
+  const amt = Math.round((Number(inv.recvAmount) || 0) * 100) / 100;
+  const existing = db.data.receipts.find(r => r.fromInvoice && r.invoiceId === inv.id);
+  if (amt > 0) {
+    const mode = inv.recvMode || 'Cash';
+    const bank = mode === 'Cash' ? 'CASH' : (inv.recvBank || db.data.settings.defaultBank || 'CASH');
+    const stamp = new Date().toISOString();
+    const r = existing || { id: db.newId(), no: db.nextNo('receipts', COLS.receipts.prefix), createdAt: stamp, createdBy: user.username };
+    Object.assign(r, { party: inv.party, amount: amt, date: inv.date, invoiceId: inv.id, salesman: inv.salesman || '',
+      mode, bank, refNo: inv.recvRef || '', remarks: 'Received with invoice ' + (inv.no || ''), fromInvoice: true, updatedAt: stamp, updatedBy: user.username });
+    delete r.parts;
+    engine.prepare('receipts', r, db.data);
+    if (!existing) db.data.receipts.push(r);
+  } else if (existing) {
+    db.data.receipts = db.data.receipts.filter(r => r !== existing);
+  }
 }
 
 // Runs the same checks as saving, without saving (used before a change is sent for approval).
@@ -323,16 +343,24 @@ function deleteRecord(col, id, user) {
   const rec = db.data[col].find(r => r.id === id);
   if (!rec) throw fail(404, 'Record not found');
   if (rec.system) throw fail(400, rec.party ? 'This is the stock location of an agency: it goes when the agency is deleted from Parties' : 'This is a built-in record and cannot be deleted');
-  // An agency's own location goes with it, unless material has been sent there.
-  const agencyLoc = col === 'parties' ? db.data.locations.find(l => l.party === id) : null;
-  const ref = col === 'roles'
-    ? (db.data.users.some(u => u.role === id) ? 'user ' + db.data.users.find(u => u.role === id).username : null)
-    : (agencyLoc && referencedBy(agencyLoc.id)) || referencedBy(id, agencyLoc);
-  if (ref) throw fail(400, 'Cannot delete: it is used in ' + ref.trim());
-  const trial = Object.assign({}, db.data, { [col]: db.data[col].filter(r => r.id !== id) });
-  checkStock(col, trial);
-  db.data[col] = trial[col];
-  if (agencyLoc) db.data.locations = db.data.locations.filter(l => l !== agencyLoc);
+  // An invoice's own captured payment (auto-receipt) goes with it and must not block the delete.
+  const autoReceipt = col === 'invoices' ? db.data.receipts.find(r => r.fromInvoice && r.invoiceId === id) : null;
+  if (autoReceipt) db.data.receipts = db.data.receipts.filter(r => r !== autoReceipt);
+  try {
+    // An agency's own location goes with it, unless material has been sent there.
+    const agencyLoc = col === 'parties' ? db.data.locations.find(l => l.party === id) : null;
+    const ref = col === 'roles'
+      ? (db.data.users.some(u => u.role === id) ? 'user ' + db.data.users.find(u => u.role === id).username : null)
+      : (agencyLoc && referencedBy(agencyLoc.id)) || referencedBy(id, agencyLoc);
+    if (ref) throw fail(400, 'Cannot delete: it is used in ' + ref.trim());
+    const trial = Object.assign({}, db.data, { [col]: db.data[col].filter(r => r.id !== id) });
+    checkStock(col, trial);
+    db.data[col] = trial[col];
+    if (agencyLoc) db.data.locations = db.data.locations.filter(l => l !== agencyLoc);
+  } catch (e) {
+    if (autoReceipt) db.data.receipts.push(autoReceipt); // restore it if the delete is rejected
+    throw e;
+  }
   db.save();
   if (user) logAct(user, 'deleted', col, rec, rec.date ? 'dated ' + rec.date : '');
 }
