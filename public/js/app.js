@@ -9,6 +9,17 @@ function renderLogin(message) {
   const f = { username: '', password: '' };
   const err = h('p', { class: 'login-err', role: 'alert' }, message || '');
   const btn = h('button', { class: 'btn primary block', type: 'submit' }, 'Sign in');
+  // Password box with an eye button to show / hide what is typed.
+  const pwInput = h('input', { type: 'password', autocomplete: 'current-password', required: true, oninput: e => { f.password = e.target.value; } });
+  const eyeBtn = h('button', { type: 'button', class: 'pw-eye', title: 'Show password', 'aria-label': 'Show password', 'aria-pressed': 'false', onclick: e => {
+    e.preventDefault();
+    const show = pwInput.type === 'password';
+    pwInput.type = show ? 'text' : 'password';
+    eyeBtn.replaceChildren(icon(show ? 'eyeOff' : 'eye', 18));
+    const tip = show ? 'Hide password' : 'Show password';
+    eyeBtn.title = tip; eyeBtn.setAttribute('aria-label', tip); eyeBtn.setAttribute('aria-pressed', String(show));
+    pwInput.focus();
+  } }, icon('eye', 18));
   app.replaceChildren(Theme.button('login-theme'), h('div', { class: 'login' },
     h('form', { class: 'login-card', onsubmit: async e => {
       e.preventDefault(); err.textContent = ''; btn.disabled = true;
@@ -25,7 +36,7 @@ function renderLogin(message) {
     } },
     h('div', { class: 'brand big' }, h('span', { class: 'logo' }, 'MH'), h('div', null, h('b', null, 'Majumdaar Hosiery'), h('small', null, 'ERP'))),
     h('label', { class: 'field' }, h('span', { class: 'lbl' }, 'Username'), h('input', { autocomplete: 'username', required: true, oninput: e => { f.username = e.target.value; } })),
-    h('label', { class: 'field' }, h('span', { class: 'lbl' }, 'Password'), h('input', { type: 'password', autocomplete: 'current-password', required: true, oninput: e => { f.password = e.target.value; } })),
+    h('label', { class: 'field' }, h('span', { class: 'lbl' }, 'Password'), h('div', { class: 'pw-wrap' }, pwInput, eyeBtn)),
     err, btn,
     h('p', { class: 'muted small' }, 'First time? Sign in with admin / admin123 and change the password in Settings.'))));
   const u = app.querySelector('input'); if (u) u.focus();

@@ -248,6 +248,12 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
 input:disabled, select:disabled, textarea:disabled { background: var(--surface-2); color: var(--text-2); }
 input.num { text-align: right; font-variant-numeric: tabular-nums; }
 input[type=checkbox] { width: 16px; height: 16px; accent-color: var(--accent); }
+/* Password box with a show / hide eye inside it on the right */
+.pw-wrap { position: relative; }
+.pw-wrap input { padding-right: 40px; }
+.pw-eye { position: absolute; top: 50%; right: 4px; transform: translateY(-50%); display: grid; place-items: center; width: 32px; height: 28px; border: 0; border-radius: 6px; background: transparent; color: var(--muted); cursor: pointer; }
+.pw-eye:hover { color: var(--text); background: var(--hover-soft); }
+.pw-eye:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 label.check { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
 .ro, .calc { height: 34px; display: flex; align-items: center; padding: 0 9px; border-radius: 7px; background: var(--surface-2); border: 1px dashed var(--border); color: var(--text-2); font-variant-numeric: tabular-nums; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .calc.num { justify-content: flex-end; }

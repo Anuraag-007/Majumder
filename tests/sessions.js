@@ -38,7 +38,7 @@ async function waitFor(t, expr, ms) { const s = Date.now(); while (Date.now() - 
 async function login(t, u, p) {
   await t.send('Page.navigate', { url: BASE });
   if (!(await waitFor(t, `!!document.querySelector('.login-card')`))) throw new Error('sign-in screen did not appear');
-  await t.ev(`(() => { const i = document.querySelectorAll('.login-card input'); i[0].value = ${JSON.stringify(u)}; i[0].dispatchEvent(new Event('input')); i[1].value = ${JSON.stringify(p)}; i[1].dispatchEvent(new Event('input')); document.querySelector('.login-card button').click(); })()`);
+  await t.ev(`(() => { const i = document.querySelectorAll('.login-card input'); i[0].value = ${JSON.stringify(u)}; i[0].dispatchEvent(new Event('input')); i[1].value = ${JSON.stringify(p)}; i[1].dispatchEvent(new Event('input')); document.querySelector('.login-card button[type=submit]').click(); })()`);
   await waitFor(t, `!!document.querySelector('.who b')`);
 }
 const who = t => t.ev(`(document.querySelector('.who b') || {}).textContent || 'login screen'`);

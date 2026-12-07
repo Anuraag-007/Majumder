@@ -111,7 +111,7 @@ async function signOutPage() {
 async function login(user, pass) {
   await signOutPage();
   await waitFor(`!!document.querySelector('.login-card')`);
-  await ev(`(() => { const i = document.querySelectorAll('.login-card input'); i[0].value = ${J(user)}; i[0].dispatchEvent(new Event('input')); i[1].value = ${J(pass)}; i[1].dispatchEvent(new Event('input')); document.querySelector('.login-card button').click(); })()`);
+  await ev(`(() => { const i = document.querySelectorAll('.login-card input'); i[0].value = ${J(user)}; i[0].dispatchEvent(new Event('input')); i[1].value = ${J(pass)}; i[1].dispatchEvent(new Event('input')); document.querySelector('.login-card button[type=submit]').click(); })()`);
   if (!(await waitFor(`!!document.querySelector('.side') && T.settled()`))) throw new Error('login failed: ' + await ev(`(document.querySelector('.login-err') || {}).textContent || ''`));
   return ev(`API.user.roleName`);
 }
@@ -255,7 +255,7 @@ async function run() {
   }
   await step('wrong password is refused', async () => {
     await signOutPage(); await waitFor(`!!document.querySelector('.login-card')`);
-    await ev(`(() => { const i = document.querySelectorAll('.login-card input'); i[0].value = 'store1'; i[0].dispatchEvent(new Event('input')); i[1].value = 'nope'; i[1].dispatchEvent(new Event('input')); document.querySelector('.login-card button').click(); })()`);
+    await ev(`(() => { const i = document.querySelectorAll('.login-card input'); i[0].value = 'store1'; i[0].dispatchEvent(new Event('input')); i[1].value = 'nope'; i[1].dispatchEvent(new Event('input')); document.querySelector('.login-card button[type=submit]').click(); })()`);
     await waitFor(`!!document.querySelector('.login-err').textContent`);
     return ev(`document.querySelector('.login-err').textContent`);
   });
