@@ -57,10 +57,10 @@ function buildShell() {
   try { open = JSON.parse(localStorage.getItem(openKey) || '{}'); } catch (e) { open = {}; }
   for (const g of NAV) {
     if (g.href === '#/reports' && !Perm.target('#/reports')) continue;
-    if (g.href) { const a = h('a', { class: 'nav-top', href: g.href, 'data-match': g.href }, icon(g.icon), h('span', null, g.href === '#/dashboard' && !Perm.can('dashboard') ? 'Home' : g.t)); if (GOTO_KEY[g.href]) a.appendChild(h('span', { class: 'nav-key' }, '(' + GOTO_KEY[g.href] + ')')); navEl.appendChild(a); continue; }
+    if (g.href) { const a = h('a', { class: 'nav-top', href: g.href, 'data-match': g.href }, icon(g.icon), h('span', null, g.href === '#/dashboard' && !Perm.can('dashboard') ? 'Home' : g.t)); if (GOTO_KEY[g.href]) a.appendChild(h('span', { class: 'nav-key' }, '(Alt+' + GOTO_KEY[g.href].toUpperCase() + ')')); navEl.appendChild(a); continue; }
     if (g.kids && !g.kids.some(([, t]) => Perm.target(t))) continue;
     const kids = g.kids.filter(([, t]) => Perm.target(t));
-    const list = h('div', { class: 'nav-kids' }, kids.map(([label, t]) => { const a = h('a', { href: navTarget(t), 'data-match': navTarget(t) }, label); if (GOTO_KEY[t]) a.appendChild(h('span', { class: 'nav-key' }, '(' + GOTO_KEY[t] + ')')); return a; }));
+    const list = h('div', { class: 'nav-kids' }, kids.map(([label, t]) => { const a = h('a', { href: navTarget(t), 'data-match': navTarget(t) }, label); if (GOTO_KEY[t]) a.appendChild(h('span', { class: 'nav-key' }, '(Alt+' + GOTO_KEY[t].toUpperCase() + ')')); return a; }));
     const grp = h('div', { class: 'nav-group' + (open[g.t] ? ' open' : '') },
       h('button', { class: 'nav-top', 'aria-expanded': String(!!open[g.t]), onclick: e => {
         grp.classList.toggle('open'); open[g.t] = grp.classList.contains('open'); e.currentTarget.setAttribute('aria-expanded', String(open[g.t]));
@@ -195,19 +195,19 @@ function focusMenuSearch() {
   document.body.classList.add('nav-open'); // so it is visible on a phone too
   navSearchEl.focus(); navSearchEl.select();
 }
+const GOTO_LABEL = { d: 'Dashboard (home)', g: 'GRN', b: 'Purchase Bills', k: 'Knitting', y: 'Dyeing / Colouring', f: 'Finishing',
+  o: 'Sales Orders', i: 'Invoices', r: 'Receipts', p: 'Supplier Payments', a: 'Agency Payments', m: 'Items' };
 const SHORTCUTS = [
   ['/  or  Ctrl+K', 'Search the menu'],
-  ['+  or  n', 'New entry on the current page'],
+  ['+  or  Alt+N', 'New entry on the current page'],
   ['Ctrl + S', 'Save the open form'],
   ['Esc', 'Close a dialog, or clear the menu search'],
   ['?', 'Show this help'],
-  ['d', 'Dashboard (home)'], ['g', 'GRN'], ['b', 'Purchase Bills'], ['k', 'Knitting'], ['y', 'Dyeing / Colouring'],
-  ['f', 'Finishing'], ['o', 'Sales Orders'], ['i', 'Invoices'], ['r', 'Receipts'], ['p', 'Supplier Payments'],
-  ['a', 'Agency Payments'], ['m', 'Items'],
-];
+].concat(GOTO.map(([k]) => ['Alt + ' + k.toUpperCase(), GOTO_LABEL[k]]));
 function showShortcuts() {
-  const body = h('div', { class: 'shortcuts' }, SHORTCUTS.map(([k, d]) =>
-    h('div', { class: 'sc-row' }, h('kbd', null, k), h('span', null, d))));
+  const body = h('div', { class: 'shortcuts' },
+    h('p', { class: 'muted sc-note' }, 'Alt + letter works anywhere, even while you are typing in a box. When you are not typing, the letter alone works too.'),
+    SHORTCUTS.map(([k, d]) => h('div', { class: 'sc-row' }, h('kbd', null, k), h('span', null, d))));
   modal('Keyboard shortcuts', body);
 }
 function isTyping(el) {
@@ -215,8 +215,25 @@ function isTyping(el) {
   const t = el.tagName;
   return t === 'INPUT' || t === 'TEXTAREA' || t === 'SELECT' || el.isContentEditable;
 }
+// The letter of a key press: the key itself on Latin layouts, else the physical key (Hindi layout, Alt on a Mac).
+const letterOf = e => /^[a-z]$/i.test(e.key) ? e.key.toLowerCase() : /^Key[A-Z]$/.test(e.code || '') ? e.code.slice(3).toLowerCase() : '';
+// Go to another screen by keyboard; a form with unsaved changes asks first (Stay is the default).
+async function goTo(hash) {
+  if (document.querySelector('#main .form[data-dirty]')) {
+    const leave = await modal('Unsaved changes', h('p', null, 'This form has changes that are not saved yet. Leave without saving them?'),
+      [{ label: 'Stay on this page', value: false, primary: true }, { label: 'Leave without saving', value: true, danger: true }]);
+    if (!leave) return;
+  }
+  location.hash = hash;
+}
+function newEntry() {
+  const nb = document.querySelector('#main a.btn.primary[href*="/edit/"]');
+  if (!nb || !/\/new$/.test(nb.getAttribute('href') || '')) return false;
+  location.hash = nb.getAttribute('href');
+  return true;
+}
 document.addEventListener('keydown', e => {
-  if (!API.token || !API.user) return;              // only once signed in
+  if (!API.token || !API.user || document.querySelector('.modal-back')) return; // signed in, and no dialog open
   if ((e.ctrlKey || e.metaKey) && (e.key === 'k' || e.key === 'K')) { e.preventDefault(); focusMenuSearch(); return; }
   if ((e.ctrlKey || e.metaKey) && (e.key === 's' || e.key === 'S')) { // save the open form from anywhere on the page
     e.preventDefault();
@@ -224,16 +241,21 @@ document.addEventListener('keydown', e => {
     if (sb) sb.click();
     return;
   }
+  // Alt + letter: the same keys, working anywhere, even while typing in a box. (Alt+Shift is left alone:
+  // on Windows it switches the keyboard language.)
+  if (e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
+    const k = letterOf(e);
+    if (k === 'n') { if (newEntry()) e.preventDefault(); return; }
+    const t = GOTO_BY_KEY[k];
+    if (t && Perm.target(t)) { e.preventDefault(); goTo(navTarget(t)); }
+    return;
+  }
   if (isTyping(e.target) || e.altKey || e.ctrlKey || e.metaKey) return;  // the rest are plain single keys
   if (e.key === '/') { e.preventDefault(); focusMenuSearch(); return; }
   if (e.key === '?') { e.preventDefault(); showShortcuts(); return; }
-  if (e.key === 'n' || e.key === 'N' || e.key === '+') { // new entry on the current page
-    const nb = document.querySelector('#main a.btn.primary[href*="/edit/"]');
-    if (nb && /\/new$/.test(nb.getAttribute('href') || '')) { e.preventDefault(); location.hash = nb.getAttribute('href'); }
-    return;
-  }
-  const g = GOTO_BY_KEY[e.key]; // single-key "go to" a screen
-  if (g && Perm.target(g)) { e.preventDefault(); location.hash = navTarget(g); }
+  if (e.key === 'n' || e.key === 'N' || e.key === '+') { if (newEntry()) e.preventDefault(); return; } // new entry
+  const g = GOTO_BY_KEY[letterOf(e)]; // single-key "go to" a screen
+  if (g && Perm.target(g)) { e.preventDefault(); goTo(navTarget(g)); }
 });
 
 API.onAuthLost = () => renderLogin('Your session has ended. Please sign in again.');

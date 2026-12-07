@@ -502,6 +502,9 @@ async function renderForm(main, key, id, query) {
     form,
   );
   // Ctrl+S (save) is handled globally in app.js so it works from anywhere on the page.
+  // Typing in the form marks it as changed: a keyboard shortcut that would leave the page asks first.
+  const markDirty = () => { form.dataset.dirty = '1'; };
+  form.addEventListener('input', markDirty); form.addEventListener('change', markDirty);
   ctx.rerender();
   if (doc.party && s.fields.some(f => f.k === '_bal')) ctx.loadBalance();
   ctx.loadInfo();
