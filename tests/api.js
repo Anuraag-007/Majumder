@@ -648,16 +648,16 @@ const ok = (c, msg) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + 
   { const cust = (await call('POST', '/api/parties', { name: 'PayTest Customer', type: 'Customer', state: 'West Bengal' })).j;
     const fg = (await call('POST', '/api/items', { name: 'PayTest FG', category: 'Finished Goods', unit: kg, rate: 300 })).j;
     await call('POST', '/api/grn', { date: TODAY, party: sup.id, location: 'FG', lines: [{ item: fg.id, lot: 'PT-1', qty: 100, rolls: 4, rate: 300 }] });
-    const ir = await call('POST', '/api/invoices', { date: TODAY, party: cust.id, location: 'FG', lines: [{ item: fg.id, lot: 'PT-1', qty: 100, rate: 300, gst: 5 }], recvAmount: 10000, recvMode: 'Cash' });
+    const ir = await call('POST', '/api/invoices', { date: TODAY, party: cust.id, location: 'FG', lines: [{ item: fg.id, lot: 'PT-1', qty: 100, rate: 300, gst: 5 }], recvParts: [{ amount: 10000, mode: 'Cash', bank: 'CASH' }] });
     ok(ir.s === 201, 'invoice with a payment on it saves'); const inv = ir.j;
     const got = () => call('GET', '/api/receipts').then(r => r.j.filter(x => x.invoiceId === inv.id && x.fromInvoice));
     { const rc = await got(); ok(rc.length === 1 && rc[0].amount === 10000 && rc[0].party === cust.id && rc[0].bank === 'CASH', 'the invoice payment made one linked receipt: ' + JSON.stringify(rc.map(x => [x.amount, x.bank]))); }
     { const l = (await call('GET', '/api/report/partyLedger?party=' + cust.id)).j.rows; const last = l[l.length - 1];
       ok(last.balance === 21500 && last.drcr === 'Dr', 'the receipt reduces the invoice balance to 21,500 Dr (31,500 − 10,000): ' + JSON.stringify([last.balance, last.drcr])); }
-    await call('PUT', '/api/invoices/' + inv.id, Object.assign({}, inv, { recvAmount: 15000 }));
-    { const rc = await got(); ok(rc.length === 1 && rc[0].amount === 15000, 'editing the amount keeps one receipt in step (now 15,000)'); }
-    await call('PUT', '/api/invoices/' + inv.id, Object.assign({}, inv, { recvAmount: 0, recvMode: '' }));
-    ok((await got()).length === 0, 'clearing the amount removes the linked receipt');
+    await call('PUT', '/api/invoices/' + inv.id, Object.assign({}, inv, { recvParts: [{ amount: 10000, mode: 'Cash', bank: 'CASH' }, { amount: 5000, mode: 'UPI', bank: 'CASH', refNo: 'UPI123' }] }));
+    { const rc = await got(); ok(rc.length === 1 && rc[0].amount === 15000 && rc[0].mode === 'Split', 'paid in two ways (cash + UPI) keeps one receipt in step, 15,000 split: ' + JSON.stringify(rc.map(x => [x.amount, x.mode]))); }
+    await call('PUT', '/api/invoices/' + inv.id, Object.assign({}, inv, { recvParts: [] }));
+    ok((await got()).length === 0, 'clearing the payment removes the linked receipt');
     const dl = (await call('GET', '/api/report/dispatchLog')).j.tables[0]; ok(dl.columns.some(c => c.label === 'Balance due'), 'the dispatch log shows a Balance due column'); }
 
   // ---- data reset (admin only; keeps logins, re-seeds base) ---- (runs last: it clears data)

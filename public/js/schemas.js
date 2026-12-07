@@ -129,6 +129,21 @@ function partsGrid(title, inward) {
     totals: ['amount'], onEdit: d => { const t = (d.parts || []).reduce((s, p) => s + S.num(p.amount), 0); if (t > 0) d.amount = S.r2(t); } } };
 }
 const payDetailCol = { k: '_det', label: 'Details', value: d => S.payDetail(d) };
+// Payment captured on the sales invoice: the same parts grid as a receipt, but with Amount first.
+function invoicePayGrid() {
+  const any = (...m) => d => (d.recvParts || []).some(p => p && m.includes(p.mode));
+  return { grid: { k: 'recvParts', title: 'Payment received against this bill (leave blank for a credit sale; saved as a receipt against this invoice)', cols: [
+    { k: 'amount', label: 'Amount (₹)', type: 'number', fmt: 'money' },
+    { k: 'mode', label: 'Mode', type: 'select', options: S.PAY_MODES, onChange: (r, d) => { if (r.mode === 'Cash') r.bank = 'CASH'; else if (!r.bank || r.bank === 'CASH') r.bank = mainBank(); payDefaults(r, d, true); } },
+    { k: 'bank', label: 'Account', type: 'ref', ref: 'banks', wide: true, onChange: (r, d) => payDefaults(r, d, true) },
+    { k: 'refNo', label: 'Cheque / UTR / Txn / slip no', type: 'text' },
+    { k: 'chequeDate', label: 'Cheque date', type: 'date', show: any('Cheque') },
+    { k: 'payBank', label: 'Bank name', type: 'text', show: any('Cheque', 'Bank Transfer') },
+    { k: 'upi', label: 'UPI phone / ID', type: 'text', show: any('UPI') },
+    { k: 'card', label: 'Card last 4', type: 'text', show: any(S.CARD_MODE) },
+    { k: 'person', label: 'Cash received by', type: 'text', show: any('Cash') }],
+    totals: ['amount'] } };
+}
 const LEAD_STAGES = ['New', 'Contacted', 'Quotation sent', 'Negotiation', 'Won', 'Lost'];
 const BANK_KINDS = ['Cash deposit', 'Cash withdrawal', 'Transfer', 'Bank charges', 'Interest received', 'Other receipt', 'Other payment'];
 const FROM_KINDS = ['Cash withdrawal', 'Transfer', 'Bank charges', 'Other payment'], TO_KINDS = ['Cash deposit', 'Transfer', 'Interest received', 'Other receipt'];
@@ -1181,12 +1196,7 @@ const SCHEMAS = {
         onEdit: (d, r, ctx) => { if (r && !d.challanId) ctx.autoRolls(r, d.location || 'FG'); } } },
       { fields: [{ k: 'freight', label: 'Freight (₹)', type: 'number', fmt: 'money' }, { k: 'otherCharges', label: 'Other charges (₹)', type: 'number', fmt: 'money' }, { k: 'discount', label: 'Discount (₹)', type: 'number', fmt: 'money' }, F.remarks] },
       { totals: true },
-      { title: 'Payment received against this bill (optional)', fields: [
-        { k: 'recvAmount', label: 'Amount received now (₹)', type: 'number', fmt: 'money', help: 'Leave blank for a credit sale. Saving the invoice records this as a receipt against this bill; the rest stays outstanding.' },
-        { k: 'recvMode', label: 'Mode', type: 'select', options: S.PAY_MODES, def: 'Cash', show: d => S.num(d.recvAmount) > 0 },
-        { k: 'recvBank', label: 'Received into (account)', type: 'ref', ref: 'banks', show: d => S.num(d.recvAmount) > 0 && d.recvMode && d.recvMode !== 'Cash' },
-        { k: 'recvRef', label: 'Cheque / UPI / transaction no', type: 'text', show: d => S.num(d.recvAmount) > 0 && d.recvMode && d.recvMode !== 'Cash' },
-      ] },
+      invoicePayGrid(),
     ],
     listCols: ['no', 'date', 'party', 'salesman', { k: 'challanId', label: 'Challan' }, { k: 'taxable', label: 'Taxable', fmt: 'money' }, { k: 'tax', label: 'GST', fmt: 'money' }, { k: 'total', label: 'Total', fmt: 'money' },
       { k: '_due', label: 'Balance', fmt: 'money', value: d => (billOf(d) || {}).due }, { k: '_st', label: 'Payment', value: d => (billOf(d) || {}).status || '' }],

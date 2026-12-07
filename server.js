@@ -309,19 +309,18 @@ function saveRecord(col, body, user, existing) {
   return col === 'users' ? publicUser(doc) : doc;
 }
 
-// An invoice can capture a payment on the bill itself; keep one linked receipt (fromInvoice) in step with it.
+// An invoice can capture a payment on the bill itself (a parts grid); keep one linked receipt (fromInvoice) in step with it.
 function syncInvoiceReceipt(inv, user) {
-  const amt = Math.round((Number(inv.recvAmount) || 0) * 100) / 100;
+  const num = v => Number(v) || 0;
+  const parts = (Array.isArray(inv.recvParts) ? inv.recvParts : []).filter(p => p && num(p.amount) > 0);
+  const total = parts.reduce((t, p) => t + num(p.amount), 0);
   const existing = db.data.receipts.find(r => r.fromInvoice && r.invoiceId === inv.id);
-  if (amt > 0) {
-    const mode = inv.recvMode || 'Cash';
-    const bank = mode === 'Cash' ? 'CASH' : (inv.recvBank || db.data.settings.defaultBank || 'CASH');
+  if (total > 0) {
     const stamp = new Date().toISOString();
     const r = existing || { id: db.newId(), no: db.nextNo('receipts', COLS.receipts.prefix), createdAt: stamp, createdBy: user.username };
-    Object.assign(r, { party: inv.party, amount: amt, date: inv.date, invoiceId: inv.id, salesman: inv.salesman || '',
-      mode, bank, refNo: inv.recvRef || '', remarks: 'Received with invoice ' + (inv.no || ''), fromInvoice: true, updatedAt: stamp, updatedBy: user.username });
-    delete r.parts;
-    engine.prepare('receipts', r, db.data);
+    Object.assign(r, { party: inv.party, date: inv.date, invoiceId: inv.id, salesman: inv.salesman || '',
+      parts: parts.map(p => Object.assign({}, p)), remarks: 'Received with invoice ' + (inv.no || ''), fromInvoice: true, updatedAt: stamp, updatedBy: user.username });
+    engine.prepare('receipts', r, db.data); // sets amount, mode and bank from the parts
     if (!existing) db.data.receipts.push(r);
   } else if (existing) {
     db.data.receipts = db.data.receipts.filter(r => r !== existing);
