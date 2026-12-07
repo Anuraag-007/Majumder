@@ -213,11 +213,37 @@ function readBody(req) {
   });
 }
 
+// Cache-busting. The host's CDN keeps .js/.css files for 7 days whatever we send, so a phone or PC that
+// opened the ERP before an update would go on running the old scripts. index.html itself is never cached,
+// so it points at every script and stylesheet with ?v=<hash of that file>: an update changes the hash,
+// which is a new address, and every browser fetches the new file straight away.
+const assetVer = {};
+function versionOf(url) {
+  try {
+    const file = path.join(PUBLIC, url);
+    const st = fs.statSync(file);
+    const key = st.size + ':' + st.mtimeMs;
+    if (!assetVer[url] || assetVer[url].key !== key) assetVer[url] = { key, v: crypto.createHash('sha1').update(fs.readFileSync(file)).digest('hex').slice(0, 10) };
+    return assetVer[url].v;
+  } catch (e) { return ''; }
+}
+const versionedIndex = html => html.replace(/(src|href)="(\/(?:js|css)\/[^"?]+\.(?:js|css))"/g,
+  (m, attr, url) => { const v = versionOf(url); return v ? attr + '="' + url + '?v=' + v + '"' : m; });
+
 function serveStatic(req, res, pathname) {
   let rel = decodeURIComponent(pathname);
   if (rel === '/' || rel === '') rel = '/index.html';
   const file = path.normalize(path.join(PUBLIC, rel));
   if (!file.startsWith(PUBLIC)) return send(res, 403, { error: 'Forbidden' });
+  if (file === path.join(PUBLIC, 'index.html')) { // the page that loads everything: add the version of each file
+    let html;
+    try { html = versionedIndex(fs.readFileSync(file, 'utf8')); } catch (e) { return send(res, 404, { error: 'Not found' }); }
+    const etag = 'W/"' + crypto.createHash('sha1').update(html).digest('hex').slice(0, 16) + '"';
+    const headers = Object.assign({ 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache', ETag: etag }, SECURITY_HEADERS);
+    if (req.headers['if-none-match'] === etag) { res.writeHead(304, headers); return res.end(); }
+    res.writeHead(200, headers);
+    return res.end(html);
+  }
   fs.stat(file, (err, st) => {
     if (err || !st.isFile()) return send(res, 404, { error: 'Not found' });
     // "no-cache" + ETag: the browser keeps its copy and only asks whether it changed, so pages load
