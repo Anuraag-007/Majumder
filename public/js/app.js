@@ -226,6 +226,17 @@ async function goTo(hash) {
   }
   location.hash = hash;
 }
+// The same check for clicked links (sidebar, logo, the form's back link, guidance chips ...). Ctrl/Shift-click
+// (open in a new tab) is left to the browser, since it does not leave this page.
+document.addEventListener('click', e => {
+  if (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+  const a = e.target.closest && e.target.closest('a[href^="#/"]');
+  if (!a || a.target === '_blank' || !document.querySelector('#main .form[data-dirty]')) return;
+  const href = a.getAttribute('href');
+  if (href === location.hash) return;
+  e.preventDefault();
+  goTo(href);
+}, true);
 function newEntry() {
   const nb = document.querySelector('#main a.btn.primary[href*="/edit/"]');
   if (!nb || !/\/new$/.test(nb.getAttribute('href') || '')) return false;
